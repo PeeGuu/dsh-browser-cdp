@@ -196,12 +196,49 @@ export function hostSupportsWhen(tools: unknown): boolean {
   return t.register.length >= 2
 }
 
-/** doctor 用的一行摘要：`mode=when sessions=N depth=<sid8>=d ...`。 */
-export function describeGate(state: GateState, mode: 'when' | 'legacy'): string {
+/**
+ * 宿主是否走「作用域注册表」面（0.2.3-alpha.3+ 的 `AgentToolRegistry`）。
+ * 判据只有一个：`ctx.tools.include(registry)` 存在——注册表要能被宿主 include 才
+ * 有意义，也才谈得上「逐 agent 收窄」。
+ *
+ * 与 {@link hostSupportsWhen} 在 tag 上**互斥**（2026-12-13 七 tag 复核）：
+ * `<= 0.2.3-alpha.2` 是 `register(definition, {when})`、无 `include`；
+ * `>= 0.2.3-alpha.3` 是 `register(tool)` + `include(registry)`、**没有** `when`。
+ * 两条判据同时为真只可能出现在过渡型宿主上，此时 `when` 优先（它更细：逐 step）。
+ */
+export function hostScopedRegistries(tools: unknown): boolean {
+  const t = tools as { include?: unknown } | undefined
+  return t != null && typeof t.include === 'function'
+}
+
+/** doctor 用的一行摘要：`mode=when|registry|legacy sessions=N depth=<sid8>=d ...`。 */
+export function describeGate(state: GateState, mode: 'when' | 'registry' | 'legacy'): string {
   const rows = [...state.sessions.entries()]
     .filter(([, s]) => s.depth > 0)
     .sort((a, b) => b[1].lastAt - a[1].lastAt)
     .slice(0, 4)
     .map(([key, s]) => `${key.slice(0, 8)}=${s.depth}`)
   return `tool gate: mode=${mode} sessions=${state.sessions.size} depth=${rows.length > 0 ? rows.join(' ') : 'none'}`
+}
+/**
+ * 某深度下根会话应当看见的工具名（`AgentToolRegistry.set()` 的入参）：
+ * 直接复用 {@link gateAllows}，保证「注册表模式」与「when 模式」判定同源。
+ * 结果去重、保插入序，**永不含空集**——入口工具缺席等于把开关锁在门后。
+ *
+ * @param names - 候选工具全名（生产侧是已注册句柄的名字）。
+ * @param depth - 该会话的解锁深度（0 = 未解锁）。
+ * @param p - 与 agent 无关的那部分判定事实。
+ * @returns 收窄后的名字表。
+ */
+export function namesAtDepth(names: Iterable<string>, depth: number, p: GatePolicy): string[] {
+  const key = '\u0000names'
+  const state: GateState = { sessions: new Map([[key, { depth, lastAt: 0 }]]) }
+  const agent: GateAgent = { id: key, session: { id: key } }
+  const out: string[] = []
+  for (const name of names) {
+    if (typeof name !== 'string' || name === '' || out.includes(name)) continue
+    if (gateAllows(agent, name, state, p)) out.push(name)
+  }
+  if (!out.includes(ALLOW_ENTRY)) out.unshift(ALLOW_ENTRY)
+  return out
 }
