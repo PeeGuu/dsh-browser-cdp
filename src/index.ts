@@ -52,7 +52,7 @@ import { installSettingsAuto, registerSettingsBridge } from './settings.ts'
 import { judgeConfigured, tierOfTool, tierOpen, toolAllowed, unknownTieredTools, type TierPolicy } from './toolTiers.ts'
 import { kindSupportsTool } from './toolKinds.ts'
 import { ALLOW_ENTRY, anyUnlocked, createGateState, depthOfSession, describeGate, gateAllows, hostScopedRegistries, hostSupportsWhen, namesAtDepth, pruneSessions, pulseSession, type GateAgent, type GatePolicy } from './toolGate.ts'
-import { createToolSink, type SinkCtx, type ToolSink } from './toolSink.ts'
+import { createToolSink, safeAgents, type SinkCtx, type ToolSink } from './toolSink.ts'
 import { getSharedFfmpegInstallationManager } from './ffmpeg-installation.ts'
 import { SENTINEL, j, str, num, bool, readAll, SAFE_FN, safeEvalWrap } from './util.ts'
 import { mintSnapId, remember as rememberGeneration, isKnown as isKnownSnapId, previousGeneration, deltaBetween, renderDelta } from './ref-generations.ts'
@@ -3624,22 +3624,8 @@ export function apply(ctx: EgoContext, config: RawConfig = {}): void {
    */
   const namesFor = (depth: number): string[] => namesAtDepth(toolHandles.keys(), depth, gatePolicy())
 
-  /**
-   * 取宿主 `agents` 服务（可能不存在）。
-   *
-   * **必须 try/catch**：cordis 对未 `inject` 的服务做属性访问会**直接抛错**
-   * （`cannot get property "agents" without inject`），`?.` 对这种「读取本身抛错」
-   * 毫无作用。0.3.0-alpha.1 的 headless 实测就是这样把 `bcdp_help` 整只工具打挂的
-   * （会话 JSONL：`tool/result` = `Error: cannot get property "agents" without inject`）。
-   * 拿不到就当作「没有服务」——收窄退回注册表默认面，绝不连累工具执行。
-   */
-  const agentsOf = (): { get?(id: string): unknown } | undefined => {
-    try {
-      return (ctx as unknown as { agents?: { get?(id: string): unknown } }).agents
-    } catch {
-      return undefined
-    }
-  }
+  /** 取宿主 `agents` 服务；未 inject 时读属性会抛，交给 safeAgents 兜住（见 toolSink.ts）。 */
+  const agentsOf = (): { get?(id: string): unknown } | undefined => safeAgents(ctx)
 
   /**
    * 注册面分派（A when / B registry / C legacy）。判据与失败方向都在

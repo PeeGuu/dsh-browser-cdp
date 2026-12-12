@@ -132,6 +132,24 @@ export function createToolSink(
   }
 }
 
+/**
+ * 取宿主 `agents` 服务（可能不存在，也可能**读一下就抛**）。
+ *
+ * cordis 对未 `inject` 的服务做属性访问会直接抛（`cannot get property "agents"
+ * without inject`），`?.` 拦不住「读取本身抛错」。0.3.0-alpha.1 的 headless 实测
+ * 就是这样把 `bcdp_help` 整只工具打挂的（会话 JSONL：`tool/result` 原文如此）。
+ *
+ * @param ctx - 任意宿主上下文（结构型）。
+ * @returns 服务对象，或 `undefined`（当作「这台宿主没有该服务」）。
+ */
+export function safeAgents(ctx: unknown): { get?(id: string): unknown } | undefined {
+  try {
+    return (ctx as { agents?: { get?(id: string): unknown } } | undefined)?.agents
+  } catch {
+    return undefined
+  }
+}
+
 /** Member call, never a detached reference: the host closes over `this`. */
 function callRegister(tools: SinkTools, tool: unknown, options: unknown): () => void {
   return (tools.register as (t: unknown, o?: unknown) => () => void).call(tools, tool, options)

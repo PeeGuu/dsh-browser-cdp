@@ -9,7 +9,7 @@ import {
   pulseSession,
   type GatePolicy,
 } from "../src/toolGate.ts";
-import { createLocalRegistry, createToolSink, type ScopedRegistry, type SinkCtx } from "../src/toolSink.ts";
+import { createLocalRegistry, createToolSink, safeAgents, type ScopedRegistry, type SinkCtx } from "../src/toolSink.ts";
 
 /**
  * 注册面三路分派（src/toolSink.ts）。
@@ -259,5 +259,25 @@ describe("namesAtDepth 与 gateAllows 同源", () => {
 
   it("always 注入模式不看深度", () => {
     expect(namesAtDepth(NAMES, 0, P({ injection: "always" }))).toEqual(NAMES);
+  });
+});
+describe("safeAgents — 未 inject 的服务读一下就抛", () => {
+  it("属性访问抛错时不冒泡，按「没有该服务」处理", () => {
+    // 复现 0.3.0-alpha.1 的真实行为：cordis 对未 inject 的服务在 get 上直接抛
+    // （cannot get property "agents" without inject），?. 拦不住。
+    const throwing = Object.defineProperty({}, "agents", {
+      get() {
+        throw new Error('cannot get property "agents" without inject');
+      },
+    });
+    expect(() => safeAgents(throwing)).not.toThrow();
+    expect(safeAgents(throwing)).toBeUndefined();
+  });
+
+  it("正常宿主照常取到服务；缺字段为 undefined", () => {
+    const svc = { get: () => ({ id: "agent-A" }) };
+    expect(safeAgents({ agents: svc })).toBe(svc);
+    expect(safeAgents({})).toBeUndefined();
+    expect(safeAgents(undefined)).toBeUndefined();
   });
 });
