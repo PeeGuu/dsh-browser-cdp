@@ -5,7 +5,7 @@
 </p>
 <p align="center">
   <img src="https://camo.githubusercontent.com/4fe1ea473d5204131549e6b56e6cbcb0cbd22c56f60deedc4c074ca58ce01738/68747470733a2f2f64736866696e642e636f6d2f6170692f62616467652f466973667a792f65676f2d62726f777365723f6c616e673d7a68" alt="dshfind - dsh-browser-cdp" data-canonical-src="https://dshfind.com/zh/plugins/drscrewdriver/dsh-browser-cdp" style="max-width: 100%;">
-  <img src="https://img.shields.io/badge/DSH-0.1.7--rc.1~0.2.2--rc.1-blue" alt="DSH 0.1.7-rc.1 ~ 0.2.2-rc.1">
+  <img src="https://img.shields.io/badge/DSH-0.1.0--rc.2~0.3.0--rc.1-blue" alt="DSH 0.1.0-rc.2 ~ 0.3.0-rc.1">
   <img src="https://img.shields.io/badge/DSH--better--sidebar-%3E%3D0.12.2(optional)-red" alt="dsh-better-sidebar >= 0.12.2 (optional)">
   <img src="https://img.shields.io/badge/Node-%3E%3D22-brightgreen?logo=node.js&logoColor=white" alt="Node >= 22">
 </p>
@@ -13,9 +13,9 @@
 [![dshfind](https://dshfind.com/api/badge/drscrewdriver/dsh-browser-cdp?lang=zh)](https://dshfind.com/zh/plugins/drscrewdriver/dsh-browser-cdp?ref=badge) 
 [![dsh.so risk](https://cdn.dsh.so/badge/dsh-browser-cdp.svg)](https://www.dsh.so/artifact/dsh-browser-cdp/?ref=badge)
 [![dsh.so install · dsh 0.2.1-rc.2](https://cdn.dsh.so/badge/install/dsh-browser-cdp@0.2.1-rc.2.svg)](https://www.dsh.so/artifact/dsh-browser-cdp/?ref=badge-install)
-> 看得见的 Agent 浏览器（CDP 接入），同时驱动 egolite / Tabbit / Chrome / Edge / Brave / Lightpanda。常驻只有 `bcdp_help`（504 字符，零副作用入口 + 运行态查询），其余 34 个 `bcdp_*` 工具按活动批次解锁——不碰浏览器的会话不缴 schema token 税（相对全量实测 −98.1%；相对 1.5.0 的 4,978 字符基线为 −89.9%）。实时观察窗支持直接点击/滚动/中文输入，点选元素以 `@"picks/*.json"` 引用投进输入框，人机验证提醒；非 CDP 通道（ego CLI / Tabbit CLI）以 3s 轮询同步画面。宿主 `>=0.1.7-rc.1 <0.3.0-0`（窗口 era，production）；下行 `0.1.0-rc.2 ~ 0.1.5-rc.3` 走命令式 installSection / 模块级注册 + describe/mutate 桥与 gen-1 齿轮（experimental，待逐线 farm 实测）。
+> 看得见的 Agent 浏览器（CDP 接入），同时驱动 egolite / Tabbit / Chrome / Edge / Brave / Lightpanda。常驻只有 `bcdp_help`（504 字符，零副作用入口 + 运行态查询），其余 34 个 `bcdp_*` 工具按活动批次解锁——不碰浏览器的会话不缴 schema token 税（相对全量实测 −98.1%；相对 1.5.0 的 4,978 字符基线为 −89.9%）。实时观察窗支持直接点击/滚动/中文输入，点选元素以 `@"picks/*.json"` 引用投进输入框，人机验证提醒；非 CDP 通道（ego CLI / Tabbit CLI）以 3s 轮询同步画面。宿主 `>=0.1.0-rc.2（无上界）`（窗口 era，production）；下行 `0.1.0-rc.2 ~ 0.1.5-rc.3` 走命令式 installSection / 模块级注册 + describe/mutate 桥与 gen-1 齿轮（experimental，待逐线 farm 实测）。
 >
-> Visible agent browser for DSH over CDP, also driving egolite / Tabbit / Chrome / Edge / Brave / Lightpanda. Only `bcdp_help` stays resident (504 chars, a zero-side-effect entry that also reports live state); the other 34 context-optimized `bcdp_*` tools unlock per activity batch, so non-browser sessions pay no schema tax (−98.1% vs the full surface; −89.9% vs the 1.5.0 4,978-char baseline). Realtime watch panel with direct click/scroll/IME, element picks quoted into the composer as `@"picks/*.json"`, human-verification notices; non-CDP channels (ego CLI / Tabbit CLI) sync frames by 3s polling. Host `>=0.1.7-rc.1 <0.3.0-0` (window era, production); the down-line `0.1.0-rc.2 ~ 0.1.5-rc.3` uses imperative installSection / module-level registration + describe/mutate bridge and a Gen-1 gear (experimental, pending per-line farm).
+> Visible agent browser for DSH over CDP, also driving egolite / Tabbit / Chrome / Edge / Brave / Lightpanda. Only `bcdp_help` stays resident (504 chars, a zero-side-effect entry that also reports live state); the other 34 context-optimized `bcdp_*` tools unlock per activity batch, so non-browser sessions pay no schema tax (−98.1% vs the full surface; −89.9% vs the 1.5.0 4,978-char baseline). Realtime watch panel with direct click/scroll/IME, element picks quoted into the composer as `@"picks/*.json"`, human-verification notices; non-CDP channels (ego CLI / Tabbit CLI) sync frames by 3s polling. Host `>=0.1.0-rc.2（无上界）` (window era, production); the down-line `0.1.0-rc.2 ~ 0.1.5-rc.3` uses imperative installSection / module-level registration + describe/mutate bridge and a Gen-1 gear (experimental, pending per-line farm).
 
 [简体中文](README.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Italiano](README.it.md) | [Русский](README.ru.md) | [Español](README.es.md) | [Português](README.pt.md)
 
@@ -26,11 +26,11 @@
 
 | 依赖 | 最低版本 | 推荐版本 | 说明 |
 |---|---|---|---|
-| **DSH** (DeepSeek Harness) | `0.1.7-rc.1` | `>=0.1.7-rc.1 <0.3.0-0`（窗口 era） | engines 与全部 dsh peer 同串（单侧 rc 下界 + pre-release 排他上界的窗口）：`>=0.1.7-rc.1 <0.3.0-0`，`<0.3.0-0` 确保排除 0.3.0 线及其 rc；宿主对插件 API 向后兼容（0.2.0 的 composer/`forkSession` 为签名扩展，插件仅作调用方，免改）。声明式设置面自 0.1.7 引入（Config `.volatile()` 字段自动生成设置表单），0.2.0/0.2.1 延续该形态。DSH `0.1.2-rc.1` ~ `0.1.5-rc.3` 请使用 **0.17.x** 版本线，0.1.0-rc.x / 0.1.1-rc.x 请使用 v0.8.0 及更早版本 |
+| **DSH** (DeepSeek Harness) | `0.1.7-rc.1` | `>=0.1.0-rc.2（无上界）`（窗口 era） | engines 与全部 dsh peer 同串（单侧下界，**无上界**）：`>=0.1.0-rc.2`。上界 `<0.3.0-0` 已移除——DSH 0.2.3-alpha.3 起注册面换成 `register(tool)` + `include(registry)`，本插件改走三路分派（`when` / `AgentToolRegistry` / 实例级）适配，故 0.3 线放行（`experimental`，0.3 的 client 半边未实测）；代价是 0.4 也会放行，直到实测后再收窄。宿主对插件 API 向后兼容（0.2.0 的 composer/`forkSession` 为签名扩展，插件仅作调用方，免改）。声明式设置面自 0.1.7 引入（Config `.volatile()` 字段自动生成设置表单），0.2.0/0.2.1 延续该形态。DSH `0.1.2-rc.1` ~ `0.1.5-rc.3` 请使用 **0.17.x** 版本线，0.1.0-rc.x / 0.1.1-rc.x 请使用 v0.8.0 及更早版本 |
 | **dsh-better-sidebar** | `0.12.2`（可选） | `≥ 0.17.1` | 未安装时自动回退浮动观察球；`< 0.12.2` 可运行但外部链接拦截（`urlTarget`）静默降级 |
 | **Node.js** | `22` | — | harness 环境自带 |
 
-**DSH 全版本适配说明**：本版本（**1.2.1 起**；1.2.2 起追加 0.2.1-rc.2，1.7.10/1.7.11 起追加 0.2.2-rc.1）面向 DSH `>=0.1.0-rc.2 <0.3.0-0`（有界区间，声明面唯一串）：相对 0.1.7 线（v0.17.x）**零代码改动**，纯依赖/元数据换代——0.2.0 宿主对插件 API 向后兼容，本插件经 `ctx.get('conversation').input` 门面投递选区（不调 `submit()`、不 override），不在 0.2.0 变更影响面内。声明式设置面自 0.1.7 引入：插件不再注册任何设置节（`ctx.settings` 注册类 API 已被宿主删除），改为在 Config schema 上以 `.volatile()` 标记可配置字段，由宿主设置页自动生成表单；volatile 字段变更通过 `loader/volatile-update` 事件热生效，无需重载插件。核心宿主 API（`defineTool`、`ctx.tools.register`、`ctx.subprocess.spawn`、`ctx.webServer.register`、`ctx.inject`、`ModuleLoader` CJS factory、`cordis.patch.yml`）沿用 0.1.2 以来形态。DSH `0.1.2-rc.1` ~ `0.1.5-rc.3` 请使用 **0.17.x** 版本线。
+**DSH 全版本适配说明**：本版本（**1.2.1 起**；1.2.2 起追加 0.2.1-rc.2，1.7.10/1.7.11 起追加 0.2.2-rc.1）面向 DSH `>=0.1.0-rc.2`（**开区间**，声明面唯一串）：相对 0.1.7 线（v0.17.x）**零代码改动**，纯依赖/元数据换代——0.2.0 宿主对插件 API 向后兼容，本插件经 `ctx.get('conversation').input` 门面投递选区（不调 `submit()`、不 override），不在 0.2.0 变更影响面内。声明式设置面自 0.1.7 引入：插件不再注册任何设置节（`ctx.settings` 注册类 API 已被宿主删除），改为在 Config schema 上以 `.volatile()` 标记可配置字段，由宿主设置页自动生成表单；volatile 字段变更通过 `loader/volatile-update` 事件热生效，无需重载插件。核心宿主 API（`defineTool`、`ctx.tools.register`、`ctx.subprocess.spawn`、`ctx.webServer.register`、`ctx.inject`、`ModuleLoader` CJS factory、`cordis.patch.yml`）沿用 0.1.2 以来形态。DSH `0.1.2-rc.1` ~ `0.1.5-rc.3` 请使用 **0.17.x** 版本线。
 
 **dsh-better-sidebar 适配说明**：本插件通过 `ctx.betterSidebar` 服务（try-catch 防御性获取）注册侧边栏 Tab 并监听外部链接。关键 API 引入版本：
 
@@ -388,118 +388,3 @@ wait / space / escape 三族已按 `op` 合并，旧工具名**移除**（不保
 - 面板关闭、sidebar Tab 隐藏或组件卸载后，1.5 秒宽限结束即停止画面生产。仅把 DSH 窗口切到后台不会停止串流，避免回前台时反复重建 WGC/FFmpeg；异常关闭由 120 秒 worker lease 超时兜底。
 
 ### 画面后端
-
-- `cdp`：`Page.startScreencast` JPEG，默认 20 FPS。每个源帧立即按 Chrome 提供的帧 ID ACK，只保留最新待发帧；仅捕获当前观看标签，静态页恢复截图默认 3 秒一次。
-- `ffmpeg`：Windows 以 `gfxcapture(hwnd)` 直接采集目标 Chrome 窗口的 D3D11 surface；其他平台使用显示来源 crop。随后编码 H.264 fragmented MP4 → HTTP 二进制 chunk → MediaSource `<video>`，不经过 Base64/SSE。
-- `auto`：默认选择 CDP，不检测成功也不会自动下载 FFmpeg。FFmpeg 安装并通过能力检查后才可选择；已保存的 FFmpeg 后端若后来失效，本次观察会回退 CDP 并展示原因。
-- **非 CDP 连接模式（本机 ego CLI / 本机 Tabbit CLI）**：这两类通道拿不到 `Page.startScreencast` 直推，观察窗改走**后台轮询拍帧**——每 3s 一次，帧写到临时文件后由 host 读回再广播（回执只带路径，不带字节）。因此它是“看快照”而不是“看直播”：静态页约 3s 一帧，重页面（单帧接近 8s 截止线）会明显低于这个频率；拿不到帧时以 `skipped` 标记跳过，不会挂死面板。
-- Windows FFmpeg 必须包含 `gfxcapture`。插件按 browser PID、target title 和 CDP window bounds 匹配 HWND；窗口移动或被遮挡时仍捕获目标页面，并且不允许回退到桌面录制。若 target 是同一 Chrome 窗口里的后台 tab，会明确报错而不是展示当前可见 tab 或抢用户焦点。macOS 首次使用需要“屏幕录制”权限；X11 需要 Chromium 与 FFmpeg 共享 `DISPLAY`；Wayland 缺少 Portal/PipeWire 输入时会提示切回 CDP。
-
-托管 FFmpeg 安装到 `~/.dsh/cache/ego-browser/ffmpeg/`，不会写入插件目录。Windows/Linux 使用固定 BtbN release tag；macOS 使用固定的 `ffmpeg-static` GitHub release 资产（其 Intel/Apple Silicon 二进制分别来源于 Evermeet/OSXExperts）。所有下载均固定资源 SHA-256，只提取 FFmpeg 主程序，不安装 `ffprobe` 或 `ffplay`。Windows/Linux 解包使用系统 `tar`；缺少时会在下载前明确报错。
-
-> 登录态说明：多任务空间 Cookie 相互隔离，请在对应空间内登录。重启 DSH 后运行期登录态被清空（Chrome 运行期 Cookie 仅优雅关闭时落盘），需重登——扫码很快。
-
-## 工作原理
-
-- **工具层**：每个工具把参数拼成 JS 脚本，经 `ctx.subprocess` 用 `ego-browser nodejs` 喂给 stdin 运行，宿主经 CDP 驱动共享 Chromium。结果以 `@@DSH_RESULT@@` 哨兵行解析。所有 `bcdp_*` 经进程内互斥锁串行化，错误统一归一。激活项是本机 Tabbit CLI 时走分发器 `dispatchTabbit`：参数拼成 Playwright 片段经 `tabbit-cli nodejs` 执行，不复用 ego 子进程路径，也不得落到内置运行时。
-- **观察窗**：`lib/client.js` 管理 watcher lease、JPEG `<img>` 与 MSE `<video>`；`lib/cast-server.js` 代理元数据 SSE、watch API 和带背压的二进制视频；worker 中 `CaptureManager` 保证同时只有一个活动后端和一个当前 target。CDP 控制面（标签、viewport、输入、验证码）独立于画面后端。
-
-## JEV 风格管道：让 LLM 把控浏览器循环（阶段 10）
-
-把"一帧 ≡ 截图 + 编号 DOM + 意图 + 操作进度"这个**帧契约**，连同"判定只回编号、绝不给选择器"的**判定接缝**，落地成一套可跑、可测、可归档的管道。判定由外部的 **Laya / JEV** 判定服务承担（见下），循环由本插件驱动。
-
-**四个工具**（宿主侧 `defineTool`，判定请求从插件进程发 HTTP，不经过 agent 会话）：
-
-| 工具 | 干什么 | 何时用 |
-|---|---|---|
-| `bcdp_jev_status` | **先跑这个**：判定链可用性 + 配置体检，**不发任何请求** | 怀疑配置/链路问题时第一步 |
-| `bcdp_jev_frame` | 采一帧（截图 + 编号候选 + 意图），看判定器会看到什么 | 调试帧内容、核对候选编号 |
-| `bcdp_jev_ask` | 组装请求体；`dryRun` 默认 true，可指定 `round=control\|chapter\|pick\|evaluate` 逐级看，确认无误再发 | 想先看清楚判定请求再发 |
-| `bcdp_jev_run` | 跑整条循环，返回逐步 trace（每步的候选数 / top / 预算 / 命中） | 真要让它动手 |
-
-**默认链路是 `laya → rule`**。JEV 目前无法注册，所以默认不写它；将来可用时把 `jev` 加回 `judgePrefer` 跳序并填 `jevUrl` 即可。`bcdp_jev_status` 在缺 key 时会主动打印本地起法（`ENGINE=laya … uvicorn laya_api.main:app`，端口 **8000** 而非 7789，`ALLOW_DEV_LOGIN=true` 建 key）。不可用的跳**跳过不调用**（laya 强制鉴权无匿名分支，缺 key 必然 401），每一跳的跳过与失败都进 trace，绝不静默回落；`refuse` 是结果不是异常。
-
-**三级缩小（让 LLM 把控进程，而不是一次猜全部）**：
-1. `control` —— 要不要动手（固定 5 项：`pick_button` / `sleep` / `next` / `prev` / `done`）；
-2. `chapter` —— 哪个章节（按 AX 容器聚簇，从 `childIds` 父链挑最近的结构化祖先，如 `form#1` / `form#2`；单章节时此轮跳过）；
-3. `pick` —— 章节内选哪个编号 + 一个风险度 `score`。
-
-分章节不是装饰：阈值按候选数分桶，**把 20 选 1 拆成「几选 1 × 几选 1」会让两轮都落进更严的桶**（`top≥0.5` 且 `top−second≥0.15`），比一次性 20 选 1（`top≥0.6`）更可控。判定器**只回编号**，坐标/选择器由执行层每次重新量（`DOM.getBoxModel` + 点击前 `DOM.getNodeForLocation` 命中复核），帧里的矩形绝不作为点击依据。
-
-**判定上下文是隔离的**：只允许 `INTENT` / `PROGRESS` / `FRAME` / `HISTORY` 四段，**绝不带 agent 会话 session 前缀**；多出任何一段都在组装时直接抛错（不靠约定，靠断言）。`PROGRESS`（步数 / 各章节尝试与结果 / 真正成功过的动作 / 剩余预算）由循环自己**机械生成**，不让模型写——模型写的进度是第二难发现的幻觉通道。
-
-**评估开关 `jevEvaluate`（默认开，设置面板可关）**：每一步执行后，判定器再判一遍进度是 `inprogress` / `done` / `fail`。`fail` 或「未验真的 done」不猜下一步，而是**升级为 `escalate`**——带一组有序的 `RecoveryOption`（如先 `reload` 刷新，因为陈旧渲染会藏住已写入的确认），交回 LLM 决定恢复还是停手。
-
-**循环终止态**：`done`（对照 `successCriteria` 自验）/ `blocked`（预算拦）/ `exhausted`（预算耗尽，带 `exhaustedKind`）/ `stuck`（同锚同动作连续 3 次无变化）/ `unavailable`（无判定器）/ `error` / `escalate`。
-
-> 现状诚实记录：本阶段已证明**协议、阈值、终止、分章节、组装、隔离**正确（`bcdp_jev_*` 单测覆盖），但**尚未在真实浏览器上端到端跑过**（T10.22 待做）；判定**准确率**未经实测（阈值分桶是标定用的，不是选得对的证明）。存档的被操作元素会保留 `class` 等定位特征（只剥离检视器外壳 token），供 escalate 时回传给 LLM 恢复。
-
-## 开发
-
-源码在 `src/`（TypeScript），构建产物在 `lib/`（host + client bundle）与 `bin/cdp-cast-worker.mjs`（worker bundle）。
-
-```sh
-pnpm typecheck   # tsc 类型门禁（tsconfig.json 主 + tsconfig.client.json 客户端）
-pnpm test        # vitest 单元测试
-pnpm run build   # tsdown 三 bundle：lib/index.js + lib/client.js + bin/cdp-cast-worker.mjs
-```
-
-> 直接改 `src/`（`src/index.ts` 工具层、`src/client/index.ts` 前端、`src/worker/cdp-cast-worker.ts` worker）。新工具在 `registerActionTools` 里按 `t({...})` 加，并在 `bcdp_help` 索引（`src/help.ts`）补一条，跑 `pnpm typecheck && pnpm test && pnpm run build`。`lib/` 与 `bin/cdp-cast-worker.mjs` 是构建产物（预构建入库），不要手改。
-
-`node_modules/` 仅含指向 DSH checkout 的符号链接（编译期类型解析）；运行时由 harness 解析 `@deepseek-ai/dsh-tools`。
-
-## 已知限制（诚实说明）
-
-- **Windows**：插件层已做 v0.4.0 适配；内置运行时的宿主对 Windows 仍以社区适配为主，复杂多步流程稳定性可能弱于 macOS。
-- **FFmpeg 平台捕获**：Windows 已使用 `gfxcapture(HWND)`，需要包含该 filter 的新构建；PATH 中的旧 FFmpeg 会被跳过并提示下载兼容版本。Linux 使用 `x11grab`、macOS 使用 `avfoundation` display crop；macOS ScreenCaptureKit、Wayland Portal helper 属后续增强。
-- **安装环境**：本仓库的 DSH peer 包不全在公共 npm registry。普通 `pnpm install` 可能在解析 `@deepseek-ai/*` peer 时失败；DSH profile 安装应提供这些 peer。CDP 不依赖 FFmpeg，也不会在插件安装阶段下载二进制。
-- **快照质量**：Linux 用 CDP `DOMSnapshot` 重建语义树，非 macOS 内核级，复杂 iframe/画布场景可能降级。
-- **宿主可靠性（Linux）**：未合并的社区 PR，跨 CLI 调用间可能丢 tab/空间状态；插件已内置防御，简单流程稳定，复杂流程可能需重试。
-- **登录态持久化**：Chrome 运行期 Cookie 仅优雅关闭时落盘，强杀重启需重登。
-- **Tabbit 通道覆盖面**：仅 `space` / `navigate` / `snapshot` / `click` / `fill` / `screenshot` / `tab op=list` 已接入，其余工具返回明确错误而不回落其他后端；观察窗只能看帧、不能点选元素引用，无下载事件（`capabilities.ts` 的 `tabbit` 投影：`overlay` / `bindingCalled` / `downloadEvents` / `browserClose` 均为 false）。`bcdp_jev_*` 评审链在 Tabbit 下没有接入分发器，调用返回“尚未支持”而不是错驱另一个浏览器。
-- 输出 schema 为宽松 `additionalProperties: true`，客户端以实际返回值为准。
-
-## macOS 开箱与 Cookie 排查
-
-- **开箱可用**：macOS 上 Chrome 从不在 `PATH`，而在 `.app` 包内。本版自动探测 `/Applications` 与 `~/Applications` 下的 Chrome / Chromium / Edge / Brave / Tungsten Edge，并注入运行时；headed 启动不依赖 X11/Xvfb（macOS 图形栈是 Aqua/Quartz，本就无 `$DISPLAY`）。无需手动填 `chromePath`。
-- **Cookie 落盘路径**：macOS（与 Linux）用 `Default/Cookies`；**不是** Windows Chrome 127+ 的 `Default/Network/Cookies`。
-- **Cookie 不落盘诊断（macOS 27 + Chrome 156+，issue #93）**：若 `bcdp_auth_flush` 报告的 cookie jar 非空但 `Default/Cookies` 未变，可临时用 mock keychain 对照：设环境变量 `EGO_LINUX_USE_MOCK_KEYCHAIN=1`，或在设置页 `chromeArgs` 填 `--use-mock-keychain`，然后冷启动浏览器重测。**默认关闭**——它会降低静态加密强度，仅用于诊断。
-- **登录导入**：`bcdp_login_import` 在 macOS 从 `~/Library/Application Support/{Google/Chrome,Chromium,Microsoft Edge,BraveSoftware/Brave-Browser}` 定位源 profile。
-
-## 许可与署名
-
-插件本体 MIT。内置运行时嵌入第三方 MIT 代码；可选下载的 FFmpeg 构建涉及 GPL-3.0-or-later 义务。使用或再分发前请阅读构建来源的许可证与源码获取信息，来源与署名详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
-
-## 供应链与权限说明
-
-为目录收录与审查提供的确定性事实：
-
-- **运行文件**：`lib/`（构建产物，由 `npm run build` 从 `src/` TypeScript 以 tsdown 确定性生成）、`bin/`（worker 与 ffmpeg-probe 的可执行入口脚本）、`cordis.patch.yml`（装配层）、`dsh-plugin.json`（manifest）。`*.map` 仅为调试用 sourcemap，不参与运行，已声明排除。
-- **原生/可执行工件**：`runtime/` 内置 ego 兼容运行时（第三方 MIT，来源与逐文件清单见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）——它是本插件的核心功能（自带受管 Chrome/CDP 宿主），属有意携带的可执行工件，非构建副产物。`runtime/PATCHES.md` 记录对内置运行时的全部本地补丁。
-- **依赖**：运行时依赖仅 `@deepseek-ai/schemastery`（由 DSH 宿主提供对等实现）；peer 依赖全部为 `@deepseek-ai/dsh-*` 宿主服务。客户端 bundle 的外部模块由宿主模块表解析，不携带 npm 运行时依赖。
-- **外部服务**：无遥测、无外部 API 调用。唯一的网络行为是**可选的** FFmpeg 安装器按用户指令从 GitHub（或用户配置的镜像）下载构建件，来源校验与许可义务见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
-- **失败边界**：宿主无 webServer（TUI/headless）时 watch 路由安全跳过；worker 启动失败时 watch 路由返回 `ok:false` 的 JSON 而非挂起；浏览器进程随宿主 teardown 一并终止（`--stop` fire-and-forget，不阻塞宿主退出）。
-- **权限**：manifest `permissions` 为空——工具集的文件读写被限定在 ego 自管的空间目录与用户工作区，网络访问经由受管的 agent 浏览器而非宿主进程。
-
----
-
-## 友链
-
-同为 DeepSeek Harness 插件生态的作品，互相安利：
-
-## TUI 终端面（dsh-tui）
-
-dsh-tui 不加载插件的 client 半边（面板/卡片/设置页），也调不到插件自有 RPC；工具调用只显示一行摘要。人可读、人可操作的面只剩宿主斜杠命令。输出约定：单行 ≤100 字符、总行 ≤40、无 ANSI、两空格对齐；写操作默认 dry、加 `--yes` 才执行；`--json` 输出单行 JSON。
-
-| 命令 | 作用 |
-|---|---|
-| `/bcdp status` | 通道状态、工具面 live/sealed、帧轮询（读缓存，不 spawn） |
-| `/bcdp tabs` | 已开标签页（复用 `bcdp_tab op=list`） |
-| `/bcdp shot [path]` | 截图落盘，默认 `<cwd>/.dsh-tui/shots/<ts>.png` |
-| `/bcdp nav <url>` | 打开页面（复用 `bcdp_navigate`） |
-| `/bcdp attach <id>` | 切换已有连接项（默认 dry，`--yes` 写 activeTargetId） |
-| `/bcdp config` | 注入面开关与当前空间 |
-| `/bcdp link` | 已配置链路与激活项 |
-| `/bcdp doctor` | 静态体检（attach / cli / 工具面 / 帧轮询） |
-
-命令由插件自己在宿主侧注册（`ctx.inject(['commands'], …)`）：命令服务缺席的老宿主线上不激活、不报错。

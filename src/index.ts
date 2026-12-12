@@ -51,7 +51,8 @@ import { Config as ConfigSchema, resolveConfig, judgeSettingsOf, EGO_CLI_BLOCKED
 import { installSettingsAuto, registerSettingsBridge } from './settings.ts'
 import { judgeConfigured, tierOfTool, tierOpen, toolAllowed, unknownTieredTools, type TierPolicy } from './toolTiers.ts'
 import { kindSupportsTool } from './toolKinds.ts'
-import { anyUnlocked, createGateState, describeGate, gateAllows, hostSupportsWhen, pruneSessions, pulseSession, type GateAgent, type GatePolicy } from './toolGate.ts'
+import { ALLOW_ENTRY, anyUnlocked, createGateState, depthOfSession, describeGate, gateAllows, hostScopedRegistries, hostSupportsWhen, namesAtDepth, pruneSessions, pulseSession, type GateAgent, type GatePolicy } from './toolGate.ts'
+import { createToolSink, safeAgents, type SinkCtx, type ToolSink } from './toolSink.ts'
 import { getSharedFfmpegInstallationManager } from './ffmpeg-installation.ts'
 import { SENTINEL, j, str, num, bool, readAll, SAFE_FN, safeEvalWrap } from './util.ts'
 import { mintSnapId, remember as rememberGeneration, isKnown as isKnownSnapId, previousGeneration, deltaBetween, renderDelta } from './ref-generations.ts'
@@ -3560,12 +3561,18 @@ export function apply(ctx: EgoContext, config: RawConfig = {}): void {
   // when（false 时从声明与派发**同时**移除，逐 agent、逐 step 求值）。判定是
   // src/toolGate.ts 的纯函数（同步、无 IO、异常 fail-open），本段只负责接线。
   const gateState = createGateState()
+  // 已注册工具的句柄表：`/bcdp tabs|shot` 复用同一实现（同一 buildScript / ego 锁），
+  // 不另写探测脚本，也不经过模型工具面。声明得早，是因为注册面分派（namesFor）
+  // 与诊断面（surfaceNow）都要读它。
+  const toolHandles = new Map<string, ToolHandle>()
   /**
    * 宿主能力探测。判不出 = 退化到实例级（全部注册、不按会话收窄）并**明确
    * warn** + doctor 行，绝不静默——when 是 0.2.2 线才有的注册选项。
    */
   const hostWhen = hostSupportsWhen((ctx as unknown as { tools?: unknown }).tools)
-  if (!hostWhen) {
+  // 0.2.3-alpha.3+ 没有 when，但有 include：能力面换了，不是没有能力（见 src/toolSink.ts）。
+  const hostScoped = !hostWhen && hostScopedRegistries((ctx as unknown as { tools?: unknown }).tools)
+  if (!hostWhen && !hostScoped) {
     // 不静默：老宿主（< 0.2.2 线）没有 ToolRegistrationOptions.when，逐会话隔离
     // 无法实现，于是退化到实例级——所有 bcdp_* 对每个 agent 都可见。doctor 行
     // 会同时显示 mode=legacy，用户不必猜。
@@ -3610,11 +3617,34 @@ export function apply(ctx: EgoContext, config: RawConfig = {}): void {
       : undefined
 
   /**
+   * 某深度下该 agent 应当看见的工具名（registered-registry 路径的唯一真值）：
+   * core 级恒在 + 该深度下的分级开关。**永不含空集**——`bcdp_help` 是「把 37 个
+   * 工具拖回上下文」的唯一开关，收窄到空等于把门反锁在门后。
+   * 名字按 toolHandles 的插入序去重（别名 ego_* 与本体并存时各算一项）。
+   */
+  const namesFor = (depth: number): string[] => namesAtDepth(toolHandles.keys(), depth, gatePolicy())
+
+  /** 取宿主 `agents` 服务；未 inject 时读属性会抛，交给 safeAgents 兜住（见 toolSink.ts）。 */
+  const agentsOf = (): { get?(id: string): unknown } | undefined => safeAgents(ctx)
+
+  /**
+   * 注册面分派（A when / B registry / C legacy）。判据与失败方向都在
+   * src/toolSink.ts；这里只注入 namesFor，避免 sink 反向依赖本文件。
+   */
+  const sink: ToolSink = createToolSink(ctx as unknown as SinkCtx, hostWhen, namesFor)
+
+  /**
    * 一次活动脉冲：只推进**该会话**的解锁深度。没有 sessionId 的调用（全局 / 后台）
    * 不改变任何会话的深度——否则一次全局调用会把所有人一起解锁。
    */
   const pulseActivity = (sessionId?: string): void => {
     pulseSession(gateState, sessionId)
+    // B 路径：解锁之后必须把这一个 agent 的面放出来，否则 set() 停在旧名单上。
+    // 没有 sessionId 的调用（全局 / 后台）**不**同步——与 pulseSession 语义一致。
+    if (sink.mode !== 'registry') return
+    if (typeof sessionId !== 'string' || sessionId === '') return
+    const agent = agentsOf()?.get?.(sessionId)
+    if (agent !== undefined) sink.sync(agent, namesFor(depthOfSession(gateState, sessionId)))
   }
   // markEgoToolCall 带着 sessionId 触发活动监听器。
   {
@@ -3624,7 +3654,16 @@ export function apply(ctx: EgoContext, config: RawConfig = {}): void {
 
   /** idle 回收：逐会话清掉超时的解锁，其它会话不受影响（以前是全局清空）。 */
   const sealAfterReap = (): void => {
-    pruneSessions(gateState, Math.max(1, cfg.idleTimeoutMin) * 60_000)
+    const reaped = pruneSessions(gateState, Math.max(1, cfg.idleTimeoutMin) * 60_000)
+    // B 路径：回收即收窄——解锁状态被清掉的会话必须回到入口面，否则封印只在
+    // 诊断行上生效、模型仍然看得见全部工具。
+    if (sink.mode !== 'registry' || reaped.length === 0) return
+    const agents = agentsOf()
+    if (agents == null) return
+    for (const sessionId of reaped) {
+      const agent = agents.get?.(sessionId)
+      if (agent !== undefined) sink.sync(agent, namesFor(0))
+    }
   }
 
   /**
@@ -3644,12 +3683,9 @@ export function apply(ctx: EgoContext, config: RawConfig = {}): void {
     active: () => anyUnlocked(gateState),
     surface: surfaceNow,
     gateLine: () =>
-      describeGate(gateState, hostWhen ? 'when' : 'legacy') +
+      describeGate(gateState, sink.mode) +
       ` subagent=${cfg.subagentAllow.length === 0 ? 'off' : cfg.subagentAllow.join(',')}`,
   }
-  // 已注册工具的句柄表：`/bcdp tabs|shot` 复用同一实现（同一 buildScript / ego 锁），
-  // 不另写探测脚本，也不经过模型工具面。
-  const toolHandles = new Map<string, ToolHandle>()
   // issue #25: an assembly throw used to leave a single context-free warn, and the
   // Desktop does not persist plugin warns — so "active but zero tools" looked like an
   // environment fault. Track the real registration count so the degraded-path log can
@@ -3691,7 +3727,7 @@ export function apply(ctx: EgoContext, config: RawConfig = {}): void {
     // throws `Cannot read properties of undefined (reading 'layers')` on the first
     // tool, the assembly try/catch swallows it, and every bcdp_* tool — including the
     // resident bcdp_help — silently disappears (issue #25).
-    const dispose = ctx.tools.register(registered, when ? { when } : undefined)
+    const dispose = sink.register(registered, when)
     registeredOk += 1
     lastRegisteredName = name
     // Cordis lifecycle: unregister the tool when the plugin unmounts.
@@ -3723,6 +3759,13 @@ export function apply(ctx: EgoContext, config: RawConfig = {}): void {
   // 工具面装配失败只降级警告：HTTP 面（/api/bcdp/*、/bcdp/api/*、spaces 路由）
   // 与门控/工具面**解耦**，绝不能让一次注册异常把整个 apply() 打断——那正是
   // Electron 渲染端访问回环 server 拿到 404（面板空白、设置页读不到）的成因。
+  // 注册面分派必须在**任何工具注册之前**接线：B 路径的 include 一旦晚于注册，
+  // 先注册的定义就会直接落到宿主面上，逐 agent 收窄当场失效。
+  try {
+    sink.bind()
+  } catch (error) {
+    ctx.logger?.warn?.(`dsh-browser-cdp: tool sink binding failed (tools stay instance level): ${(error as Error).message}`)
+  }
   try {
     registerEgoStatus(ctx, cfg, reg, tierView)
     registerAuthFlush(ctx, cfg, reg)
@@ -3746,7 +3789,7 @@ export function apply(ctx: EgoContext, config: RawConfig = {}): void {
       ctx.logger?.warn?.(`dsh-browser-cdp: tools missing from the tier table (defaulted to power): ${unlisted.join(' ')}`)
     }
     ctx.logger?.info?.(
-      `dsh-browser-cdp: tool surface ${s.live.length}/${s.live.length + s.sealed.length}` +
+      `dsh-browser-cdp: tool surface ${s.live.length}/${s.live.length + s.sealed.length} gate=${sink.mode}` +
       ` (injection=${cfg.toolInjection}, switches browse=${cfg.toolBrowse ? 'open' : 'sealed'}` +
       ` extended=${cfg.toolExtended ? 'open' : 'sealed'} escape=${cfg.toolEscape ? 'open' : 'sealed'}` +
       ` judge=${cfg.toolJudge ? 'open' : 'sealed'},` +

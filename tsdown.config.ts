@@ -26,6 +26,7 @@ const ID = 'dsh-browser-cdp'
 const HOST_EXTERNALS = [
   '@deepseek-ai/dsh-tools',
   '@deepseek-ai/dsh-tools/invariant',
+  '@deepseek-ai/dsh-tools/pipeline',
   '@deepseek-ai/dsh-settings',
   '@deepseek-ai/dsh-skill',
   '@deepseek-ai/dsh-system-prompt',
