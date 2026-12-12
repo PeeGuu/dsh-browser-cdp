@@ -27,9 +27,25 @@ DSH 0.2.3-alpha.3 换掉了工具注册面，而本插件原来的门控**假设
 - 0.3 的 **client 半边（watch 面板 / 侧栏 tab）本轮未实测**，所以 0.3 行标 `experimental` 而不是 `compatible`；
 - `@deepseek-ai/dsh-client-ui-settings-plugins` 在 0.3 线**没有对应版本**：它是 `optional` peer，缺失只影响设置页那一块，不影响安装与工具面。
 
+### 0.3 实测发现并修掉的两处（否则 38 个工具会静默消失）
+
+在 0.3.0-alpha.1 的 headless 实跑（会话 JSONL 取证）暴露两个只在真宿主上才现形的缺陷：
+
+1. **`ctx.agents` 未 `inject` 时读属性会抛**，不是返回 `undefined`——cordis 的
+   `cannot get property "agents" without inject`，`?.` 拦不住「读取本身抛错」。
+   结果是 `bcdp_help` 一调就失败（JSONL 里 `tool/result` 原文如此）。现在统一走
+   `agentsOf()`（try/catch），拿不到就当作没有该服务。
+2. **B 路径必须先确认宿主真的有 `include`**：只凭「有 `register`」就建内部注册表，
+   在「有 register、无 include」的宿主上会把工具注册进一张永远接不进作用域的注册表，
+   表现为「装上了但一个工具都没有」。现在 `include` 与 `/pipeline` 两条判据缺一不可。
+
+未被这两条拦住时的实测结果（0.3.0-alpha.1，`dsh --profile headless`）：
+`request/header.tools` 冷启 **30–31 项**，其中 `bcdp_*` **只有 `bcdp_help`**、
+`union_search` **0 项**——逐 agent 收窄确实生效，而不是 38 个常驻。
+
 ### 测试
 
-- 新增 `tests/tool-gate-registry.test.ts`（12 例）：A/B/C 三路、`include` 只调一次、pipeline 解析不到退回 C 且只 warn 一次、depth 0 只给 `bcdp_help`、解锁后变长、`set` 抛错不冒泡、`agent/created`、reap 后收窄。
+- 新增 `tests/tool-gate-registry.test.ts`（13 例）：A/B/C 三路、`include` 只调一次、pipeline 解析不到退回 C 且只 warn 一次、depth 0 只给 `bcdp_help`、解锁后变长、`set` 抛错不冒泡、`agent/created`、reap 后收窄。
 - 新增 `tests/host-range.test.ts`（3 例）：自带 semver 比较，断言 `0.1.0-rc.1 ✘ / 0.1.0-rc.2 ✔ / 0.2.3-alpha.3 ✔ / 0.3.0-alpha.1 ✔ / 0.3.0 ✔ / 0.4.0-alpha.1 ✔`。
 - 回退即红：把 B 分支的注册表加载置空 → 6 条红（`6 failed | 6 passed`），恢复 → 12/12 绿；把 range 改回带 `<0.3.0-0` → `2 failed | 1 passed`，恢复 → 3/3 绿。
 - 门禁：`npm run typecheck` 绿、`npm test` 179 files / 2104 passed / 15 skipped、`npm run build` 绿。

@@ -3625,6 +3625,23 @@ export function apply(ctx: EgoContext, config: RawConfig = {}): void {
   const namesFor = (depth: number): string[] => namesAtDepth(toolHandles.keys(), depth, gatePolicy())
 
   /**
+   * 取宿主 `agents` 服务（可能不存在）。
+   *
+   * **必须 try/catch**：cordis 对未 `inject` 的服务做属性访问会**直接抛错**
+   * （`cannot get property "agents" without inject`），`?.` 对这种「读取本身抛错」
+   * 毫无作用。0.3.0-alpha.1 的 headless 实测就是这样把 `bcdp_help` 整只工具打挂的
+   * （会话 JSONL：`tool/result` = `Error: cannot get property "agents" without inject`）。
+   * 拿不到就当作「没有服务」——收窄退回注册表默认面，绝不连累工具执行。
+   */
+  const agentsOf = (): { get?(id: string): unknown } | undefined => {
+    try {
+      return (ctx as unknown as { agents?: { get?(id: string): unknown } }).agents
+    } catch {
+      return undefined
+    }
+  }
+
+  /**
    * 注册面分派（A when / B registry / C legacy）。判据与失败方向都在
    * src/toolSink.ts；这里只注入 namesFor，避免 sink 反向依赖本文件。
    */
@@ -3640,7 +3657,7 @@ export function apply(ctx: EgoContext, config: RawConfig = {}): void {
     // 没有 sessionId 的调用（全局 / 后台）**不**同步——与 pulseSession 语义一致。
     if (sink.mode !== 'registry') return
     if (typeof sessionId !== 'string' || sessionId === '') return
-    const agent = (ctx as unknown as { agents?: { get?(id: string): unknown } }).agents?.get?.(sessionId)
+    const agent = agentsOf()?.get?.(sessionId)
     if (agent !== undefined) sink.sync(agent, namesFor(depthOfSession(gateState, sessionId)))
   }
   // markEgoToolCall 带着 sessionId 触发活动监听器。
@@ -3655,7 +3672,7 @@ export function apply(ctx: EgoContext, config: RawConfig = {}): void {
     // B 路径：回收即收窄——解锁状态被清掉的会话必须回到入口面，否则封印只在
     // 诊断行上生效、模型仍然看得见全部工具。
     if (sink.mode !== 'registry' || reaped.length === 0) return
-    const agents = (ctx as unknown as { agents?: { get?(id: string): unknown } }).agents
+    const agents = agentsOf()
     if (agents == null) return
     for (const sessionId of reaped) {
       const agent = agents.get?.(sessionId)
@@ -3786,7 +3803,7 @@ export function apply(ctx: EgoContext, config: RawConfig = {}): void {
       ctx.logger?.warn?.(`dsh-browser-cdp: tools missing from the tier table (defaulted to power): ${unlisted.join(' ')}`)
     }
     ctx.logger?.info?.(
-      `dsh-browser-cdp: tool surface ${s.live.length}/${s.live.length + s.sealed.length}` +
+      `dsh-browser-cdp: tool surface ${s.live.length}/${s.live.length + s.sealed.length} gate=${sink.mode}` +
       ` (injection=${cfg.toolInjection}, switches browse=${cfg.toolBrowse ? 'open' : 'sealed'}` +
       ` extended=${cfg.toolExtended ? 'open' : 'sealed'} escape=${cfg.toolEscape ? 'open' : 'sealed'}` +
       ` judge=${cfg.toolJudge ? 'open' : 'sealed'},` +

@@ -80,7 +80,9 @@ export function createToolSink(
       sync: () => undefined,
     }
   }
-  const registry = loadRegistry(ctx)
+  // B 路径的两条判据缺一不可：宿主**真的**有 include（否则注册表进不了作用域，
+  // 工具会静默消失），且 /pipeline 可解析。少了前一条就是「装上了但一个工具都没有」。
+  const registry = typeof tools.include === 'function' ? loadRegistry(ctx) : undefined
   if (registry === undefined) {
     return {
       mode: 'legacy',
@@ -141,24 +143,25 @@ const PIPELINE_SPECIFIER = '@deepseek-ai/dsh-tools/pipeline'
 /**
  * 惰性解析 @deepseek-ai/dsh-tools/pipeline 的 AgentToolRegistry（默认加载器）。
  *
- * 两条解析路径，都失败才算失败：
- *  1. createRequire(import.meta.url) —— 产物是 ESM chunk 时 import.meta.url 有效；
- *  2. 退回向宿主宿主包根解析 —— 产物被包成 CJS 包装时 import.meta.url 会缺席，
- *     此时按 @deepseek-ai/dsh-tools/package.json 的目录向上找 node_modules。
- * 解析/实例化失败一律 undefined（调用方退回 legacy 并 warn），绝不抛。
+ * 解析不到时**不退回实例级**：0.3.0-alpha.1 的 `include()` 只要求
+ * `Pick<ToolRegistry, 'get' | 'getAll'>`，所以本文件自带一个同形注册表即可，
+ * 逐 agent 收窄照样成立。实测（farm 0.3.0-alpha.1 格）：从插件目录
+ * `createRequire(import.meta.url)('@deepseek-ai/dsh-tools/pipeline')` 会解析到上层
+ * node_modules 的旧副本（0.2.x，无 AgentToolRegistry、`register.length === 1` 但无
+ * include），若把它当成「宿主不支持」就会把 38 个工具放回每个 agent——本函数存在的
+ * 理由就是不让一次脆弱的模块解析决定门控成败。
  */
 function loadPipelineRegistry(ctx: SinkCtx): ScopedRegistry | undefined {
   try {
     const Ctor = resolveAgentToolRegistry()
-    if (typeof Ctor !== 'function') return undefined
-    return new Ctor()
-  } catch (error) {
-    ctx.logger?.warn?.(
-      'dsh-browser-cdp: host offers ctx.tools.include() but ' + PIPELINE_SPECIFIER + ' is not ' +
-        `resolvable (${(error as Error).message}); per-agent tool gating falls back to instance level.`,
-    )
-    return undefined
+    if (typeof Ctor === 'function') {
+      const reg = new Ctor()
+      if (typeof (reg as { set?: unknown }).set === 'function') return reg
+    }
+  } catch {
+    // 解析失败不是错误路径，只是换成自带实现；不 warn（用户无法据此做任何事）。
   }
+  return createLocalRegistry()
 }
 
 /** 取 AgentToolRegistry 构造器：先按 import.meta.url，再按宿主包根。 */
@@ -167,16 +170,63 @@ function resolveAgentToolRegistry(): (new () => ScopedRegistry) | undefined {
     () => createRequire(import.meta.url)(PIPELINE_SPECIFIER),
     () => createRequire(createRequire(import.meta.url).resolve('@deepseek-ai/dsh-tools/package.json'))(PIPELINE_SPECIFIER),
   ]
-  let last: unknown
   for (const attempt of attempts) {
     try {
       const mod = attempt() as { AgentToolRegistry?: new () => ScopedRegistry } | undefined
       const Ctor = mod?.AgentToolRegistry
       if (typeof Ctor === 'function') return Ctor
-    } catch (error) {
-      last = error
+    } catch {
+      // try the next resolution route
     }
   }
-  if (last !== undefined) throw last
   return undefined
+}
+
+/**
+ * 自带的最小注册表：语义对齐宿主的 `AgentToolRegistry`——
+ * `set(agent, names)` 只接受**已登记**的名字（否则抛错，与宿主同文案），
+ * `get/getAll` 按 agent 收窄，无 scope 时给出全部（供 include 的静态名单与目录使用）。
+ *
+ * @returns 可以直接交给 `ctx.tools.include()` 的注册表。
+ */
+export function createLocalRegistry(): ScopedRegistry {
+  const entries: unknown[] = []
+  const byName = new Map<string, unknown>()
+  const added = new WeakMap<object, ReadonlySet<string>>()
+  const nameOf = (tool: unknown): string => String((tool as { name?: unknown })?.name ?? '')
+  return {
+    register: (tool) => {
+      const name = nameOf(tool)
+      if (name === '' || byName.has(name)) throw new Error(`tool "${name}" is already registered`)
+      entries.push(tool)
+      byName.set(name, tool)
+      return () => {
+        const idx = entries.indexOf(tool)
+        if (idx >= 0) entries.splice(idx, 1)
+        byName.delete(name)
+      }
+    },
+    get: (name, scope) => {
+      if (scope !== undefined && scope !== null
+        && (typeof scope === 'object' || typeof scope === 'function')
+        && added.get(scope)?.has(name) !== true) return undefined
+      return byName.get(name)
+    },
+    getAll: (scope) => {
+      const all = entries as readonly { name?: string }[]
+      if (scope === undefined || scope === null) return all
+      const names = (typeof scope === 'object' || typeof scope === 'function') ? added.get(scope) : undefined
+      return names === undefined ? [] : all.filter(tool => names.has(String(tool.name)))
+    },
+    set: (agent, names) => {
+      if (agent === null || (typeof agent !== 'object' && typeof agent !== 'function')) {
+        throw new Error('cannot add tools to a non-object agent')
+      }
+      const unknown = names.filter(name => !byName.has(name))
+      if (unknown.length > 0) {
+        throw new Error(`cannot add unregistered tool${unknown.length > 1 ? 's' : ''} ${unknown.map(n => `"${n}"`).join(', ')} to an Agent`)
+      }
+      added.set(agent, new Set(names))
+    },
+  }
 }

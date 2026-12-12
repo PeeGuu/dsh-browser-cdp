@@ -9,7 +9,7 @@ import {
   pulseSession,
   type GatePolicy,
 } from "../src/toolGate.ts";
-import { createToolSink, type ScopedRegistry, type SinkCtx } from "../src/toolSink.ts";
+import { createLocalRegistry, createToolSink, type ScopedRegistry, type SinkCtx } from "../src/toolSink.ts";
 
 /**
  * 注册面三路分派（src/toolSink.ts）。
@@ -138,19 +138,31 @@ describe("createToolSink — 三路分派", () => {
     expect(sets).toHaveLength(0);
   });
 
-  it("#4 B 不可解析 → 退回 C 并 warn 一次", () => {
+  it("#4 B 注册表自带实现也能收窄（pipeline 解析失败不再退成 legacy）", () => {
     const h = fakeCtx({});
-    const warned = vi.fn();
-    h.ctx.logger = { warn: warned };
     h.setInclude(() => () => undefined);
-    const sink = createToolSink(h.ctx, false, () => NAMES, (c) => {
-      c.logger?.warn?.("pipeline missing");
-      return undefined;
-    });
-    expect(sink.mode).toBe("legacy");
-    expect(warned).toHaveBeenCalledTimes(1);
+    const local = createLocalRegistry();
+    const sink = createToolSink(h.ctx, false, (d) => namesAtDepth(NAMES, d, P()), () => local);
+    expect(sink.mode).toBe("registry");
     sink.register({ name: "bcdp_help" }, () => true);
-    expect(h.registered).toHaveLength(1);
+    sink.register({ name: "bcdp_click" }, () => true);
+    sink.bind();
+    const agent = { id: "agent-A" };
+    sink.sync(agent, [ALLOW_ENTRY]);
+    expect(local.getAll(agent).map((t) => t.name)).toEqual([ALLOW_ENTRY]);
+    sink.sync(agent, [ALLOW_ENTRY, "bcdp_click"]);
+    expect(local.getAll(agent)).toHaveLength(2);
+    // 无 scope 的中立视图仍列出全部登记项（include 的静态名单要用）。
+    expect(local.getAll()).toHaveLength(2);
+  });
+
+  it("#4b 自带注册表的 set() 与宿主同语义：未登记名抛错", () => {
+    const local = createLocalRegistry();
+    local.register({ name: "bcdp_help" });
+    expect(() => local.set({ id: "a" }, ["bcdp_nope"])).toThrow(/cannot add unregistered tool/);
+    expect(() => local.set(null as unknown, [])).toThrow(/non-object agent/);
+    expect(local.get("bcdp_help")).toBeDefined();
+    expect(local.get("bcdp_help", { id: "a" })).toBeUndefined();
   });
 
   it("#5 B：depth 0 只给入口面，解锁后更多", () => {
