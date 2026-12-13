@@ -1,6 +1,6 @@
 ## Unreleased
 
-**适配 DSH 0.3：注册面按宿主三路分派（A `when` / B `AgentToolRegistry` / C 实例级），`engines.dsh` 去掉上界。**
+**适配 DSH 0.3：注册面按宿主三路分派（A `when` / B `AgentToolRegistry` / C 实例级），`engines.dsh` 上界收到 `<0.4.0-0`（0.4 未验证，不虚报可用）。**
 
 ### 为什么
 
