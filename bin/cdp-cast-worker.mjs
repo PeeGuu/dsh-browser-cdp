@@ -6530,8 +6530,15 @@ const FULL = {
 * (docs/plans/2026-10-04-lightpanda-backend-analysis.md §7) projection;
 * `tabbit` → CLI-protocol limitations (no download events, no overlay pick,
 * no raw CDP screencast through the plugin's usual path).
+*
+* `moli` is the one engine whose projection depends on a second axis: its
+* layout mode (P0 measurements, findings §4). `mock` (the serve default) has
+* no renderer layout at all, so screenshot / screencast / coordinate input
+* answer `-32000`; `lazy` and `realtime` do real layout and all three work.
+* The optional `moliLayout` defaults to `'mock'` — the conservative side, and
+* the mode a serve with no layout flag actually runs in.
 */
-function capabilitiesFor(engine) {
+function capabilitiesFor(engine, moliLayout = "mock") {
 	if (engine === "lightpanda") return {
 		engine: "lightpanda",
 		screencast: false,
@@ -6550,6 +6557,16 @@ function capabilitiesFor(engine) {
 		imageFormat: "jpeg",
 		loadEvent: true,
 		downloadEvents: false,
+		browserClose: false
+	};
+	if (engine === "moli") return {
+		engine: "moli",
+		screencast: moliLayout !== "mock",
+		overlay: true,
+		bindingCalled: true,
+		imageFormat: "jpeg",
+		loadEvent: true,
+		downloadEvents: true,
 		browserClose: false
 	};
 	return {
@@ -6573,6 +6590,7 @@ function capabilitiesFromEnvValue(value) {
 	const v = (value ?? "").trim();
 	if (v === "lightpanda") return capabilitiesFor("lightpanda");
 	if (v === "tabbit") return capabilitiesFor("tabbit");
+	if (v === "moli") return capabilitiesFor("moli");
 	return capabilitiesFor("unknown");
 }
 
@@ -6850,6 +6868,205 @@ function defaultLauncherStatePath() {
 }
 
 //#endregion
+//#region src/worker/human-check.ts
+/** Host suffix (and optional path hint) -> kind. Longest suffix wins, so `challenges.cloudflare.com`
+*  is not mistaken for `cloudflare.com`'s captcha endpoint. */
+const CHALLENGE_IFRAME_HOSTS = [
+	{
+		host: "google.com",
+		path: /\/recaptcha\//i,
+		kind: "recaptcha"
+	},
+	{
+		host: "recaptcha.net",
+		kind: "recaptcha"
+	},
+	{
+		host: "hcaptcha.com",
+		kind: "hcaptcha"
+	},
+	{
+		host: "challenges.cloudflare.com",
+		kind: "turnstile"
+	},
+	{
+		host: "cloudflare.com",
+		path: /cdn-cgi\/challenge-platform/i,
+		kind: "cloudflare"
+	},
+	{
+		host: "geetest.com",
+		kind: "geetest"
+	},
+	{
+		host: "geetest.cn",
+		kind: "geetest"
+	}
+];
+/** Selector -> kind. Ordered: the first match decides, so the specific vendor widget wins over `#captcha`. */
+const CHALLENGE_SELECTORS = [
+	{
+		selector: ".g-recaptcha",
+		kind: "recaptcha"
+	},
+	{
+		selector: ".h-captcha",
+		kind: "hcaptcha"
+	},
+	{
+		selector: ".cf-turnstile",
+		kind: "turnstile"
+	},
+	{
+		selector: "#challenge-form",
+		kind: "cloudflare"
+	},
+	{
+		selector: ".challenge-form",
+		kind: "cloudflare"
+	},
+	{
+		selector: ".geetest_holder",
+		kind: "geetest"
+	},
+	{
+		selector: "[class*=\"geetest_slider\"]",
+		kind: "slider"
+	},
+	{
+		selector: "#nc_1_wrapper",
+		kind: "slider"
+	},
+	{
+		selector: ".slider-verify",
+		kind: "slider"
+	},
+	{
+		selector: "#captcha",
+		kind: "text"
+	},
+	{
+		selector: ".captcha",
+		kind: "text"
+	}
+];
+/** Body-text patterns. Tested in order; the drag/slider wording is the narrower class so it comes first. */
+const CHALLENGE_TEXT = [{
+	pattern: /滑块|拖动滑块|slide to verify|drag the slider|complete the puzzle/i,
+	kind: "slider"
+}, {
+	pattern: /verify you are human|your activity looks unusual|i'?m not a robot|人机验证|安全验证|我是人类|验证码|请完成验证|captcha/i,
+	kind: "text"
+}];
+/** How much body text the tables look at. Unchanged from the probe that came before this file. */
+const BODY_TEXT_MAX = 12e4;
+/**
+* The in-page probe, generated from the tables above so there is exactly one copy of each heuristic.
+*
+* Synchronous on purpose: the cast worker evaluates it with `awaitPromise: false` on every tick, and a
+* probe that could hang would hold that tick. The MutationObserver only RECORDS (`window.__bcdpHuman`)
+* and the next tick reads it -- the freshness window is generous because a challenge page is a page you
+* look at, not one you scroll through.
+*/
+function buildHumanCheckProbe() {
+	return `(() => {
+  const T = ${JSON.stringify({
+		hosts: CHALLENGE_IFRAME_HOSTS.map((e) => ({
+			host: e.host,
+			path: e.path ? e.path.source : null,
+			flags: e.path ? e.path.flags : "",
+			kind: e.kind
+		})),
+		selectors: CHALLENGE_SELECTORS.map((e) => ({
+			selector: e.selector,
+			kind: e.kind
+		})),
+		text: CHALLENGE_TEXT.map((e) => ({
+			pattern: e.pattern.source,
+			flags: e.pattern.flags,
+			kind: e.kind
+		})),
+		max: BODY_TEXT_MAX
+	})}
+  const now = Date.now()
+  const hostOf = (src) => { try { return new URL(src, 'https://invalid.test/').hostname.toLowerCase() } catch { return '' } }
+  const kindOfSrc = (src) => {
+    if (!src || src.indexOf('://') < 0) return null
+    const host = hostOf(src)
+    if (!host) return null
+    for (const e of T.hosts) {
+      if (host !== e.host && !host.endsWith('.' + e.host)) continue
+      if (e.path && !new RegExp(e.path, e.flags).test(src)) continue
+      return e.kind
+    }
+    return null
+  }
+  // The observer's memory wins when it is fresh: a wall that mounted between ticks is still a wall.
+  const mem = window.__bcdpHuman
+  const fresh = mem && Number.isFinite(mem.at) && now - mem.at <= 15000 ? mem : null
+  const watch = () => {
+    if (window.__bcdpHumanObserver || typeof MutationObserver !== 'function' || !document.documentElement) return
+    const mark = (kind) => { window.__bcdpHuman = { kind: kind, at: Date.now() } }
+    const scan = () => {
+      for (const s of T.selectors) { try { if (document.querySelector(s.selector)) return s.kind } catch {} }
+      return null
+    }
+    const obs = new MutationObserver((records) => {
+      for (const r of records) for (const n of r.addedNodes || []) {
+        if (!n || n.nodeType !== 1) continue
+        const tag = (n.tagName || '').toLowerCase()
+        if (tag === 'iframe') { const k = kindOfSrc(n.getAttribute && n.getAttribute('src')); if (k) { mark(k); return } }
+        const k = scan()
+        if (k) { mark(k); return }
+      }
+    })
+    try { obs.observe(document.documentElement, { childList: true, subtree: true }) } catch {}
+    window.__bcdpHumanObserver = obs
+  }
+  const verdict = (kind) => {
+    const s = []
+    s.push(kind === 'text' || kind === 'slider' ? 'text:' + kind : 'iframes-or-selector:' + kind)
+    if (navigator && navigator.webdriver === true) s.push('webdriver')
+    if (/headless/i.test((navigator && navigator.userAgent) || '')) s.push('headless-ua')
+    return { detected: true, kind: kind, signals: s }
+  }
+  if (fresh && fresh.kind) return verdict(fresh.kind)
+  for (const f of document.querySelectorAll('iframe')) {
+    const k = kindOfSrc(f && (f.getAttribute ? f.getAttribute('src') : f.src))
+    if (k) { watch(); return verdict(k) }
+  }
+  for (const s of T.selectors) {
+    let hit = null
+    try { hit = document.querySelector(s.selector) } catch {}
+    if (hit) { watch(); return verdict(s.kind) }
+  }
+  const text = String((document.body && document.body.innerText) || '').slice(0, T.max)
+  for (const t of T.text) {
+    if (new RegExp(t.pattern, t.flags).test(text)) { watch(); return verdict(t.kind) }
+  }
+  watch()
+  const s = []
+  if (navigator && navigator.webdriver === true) s.push('webdriver')
+  if (/headless/i.test((navigator && navigator.userAgent) || '')) s.push('headless-ua')
+  return { detected: false, kind: null, signals: s }
+})()`;
+}
+/** The probe for callers that only need `{detected, kind, signals}` (browser_fetch). */
+const HUMAN_CHECK_PROBE = buildHumanCheckProbe();
+/**
+* The watch panel's probe: the same verdict plus the three frame fields it has always reported
+* (a page still loading looks dead; a background tab reports `hidden`). Spread, not merged into the
+* tables, so the panel's extra fields can never leak into the tool-layer verdict.
+*/
+function buildSsrHumanProbe() {
+	return `(() => {
+  const readyState = document.readyState, dpr = (window.devicePixelRatio || 1), visibilityState = document.visibilityState
+  const v = ${HUMAN_CHECK_PROBE}
+  return { detected: v.detected, kind: v.kind, signals: v.signals, readyState: readyState, dpr: dpr, visibilityState: visibilityState }
+})()`;
+}
+
+//#endregion
 //#region src/worker/cdp-cast-worker.ts
 const SENTINEL = "@@DSH_RESULT@@";
 /**
@@ -6893,13 +7110,7 @@ try {
 * which is the only reliable "which tab is the user actually looking at").
 * All four ride the SAME 5s-throttled probe — no extra CDP call.
 */
-const HUMAN_PROBE_JS = `(() => {
-  const readyState=document.readyState,dpr=(window.devicePixelRatio||1),visibilityState=document.visibilityState;
-  const el=document.querySelector('iframe[src*="recaptcha"],.g-recaptcha,.h-captcha,iframe[src*="hcaptcha"],.cf-turnstile,iframe[src*="turnstile"],iframe[src*="cloudflare"],#challenge-form,.challenge-form,#captcha,.captcha');
-  if(el)return{detected:true,kind:/recaptcha/i.test(el.outerHTML)?'recaptcha':/hcaptcha/i.test(el.outerHTML)?'hcaptcha':/turnstile/i.test(el.outerHTML)?'turnstile':'captcha',readyState:readyState,dpr:dpr,visibilityState:visibilityState};
-  const t=((document.body&&document.body.innerText)||'').slice(0,120000).toLowerCase();
-  return /verify you are human|your activity looks unusual|captcha|i.?m not a robot|人机验证|安全验证|我是人类|验证码|滑块验证/.test(t)?{detected:true,kind:'captcha',readyState:readyState,dpr:dpr,visibilityState:visibilityState}:{detected:false,kind:null,readyState:readyState,dpr:dpr,visibilityState:visibilityState};
-})()`;
+const HUMAN_PROBE_JS = buildSsrHumanProbe();
 const sseClients = /* @__PURE__ */ new Set();
 const videoClients = /* @__PURE__ */ new Set();
 const probeCache = /* @__PURE__ */ new Map();
