@@ -36,6 +36,15 @@ export const SPACE_META_EN: Record<string, string> = {
   // 侧栏引导卡副标题（1.27.4）。新词条必须住在字典文件：写进 index.ts 的 watchZh
   // 会被本仓 locale 守卫计作硬编码（C-ui 棘轮只降不升）。
   tabDesc: 'Live view of the agent browser driven by bcdp_* tools',
+  // 接管横幅（handoff-bar）。这四个词是面板上唯一解释「为什么 agent 停了」的字，
+  // 所以一条都不能省：谁在驱动、还剩多久、按钮各叫什么。
+  handoffTitle: 'You are driving',
+  handoffDetail: 'the agent is paused on this page and gets it back in {n}s',
+  handoffIdle: 'The agent is driving',
+  handoffRelease: 'Hand back',
+  handoffTakeover: 'Take over',
+  handoffReleaseHint: 'Give the page back to the agent now -- nothing is queued',
+  handoffTakeoverHint: 'Drive this page yourself; page-changing bcdp_* calls answer USER_CONTROLLING immediately',
 }
 
 /** 中文词条。 */
@@ -58,4 +67,11 @@ export const SPACE_META_ZH: Record<string, string> = {
   staleReconnect: '重连',
   staleSent: '重连中…',
   tabDesc: '实时观察 agent 浏览器画面（bcdp_* 工具）',
+  handoffTitle: '你正在操作',
+  handoffDetail: 'agent 已暂停动这个页面，{n}s 后自动交还',
+  handoffIdle: 'agent 正在操作',
+  handoffRelease: '交还',
+  handoffTakeover: '我接手',
+  handoffReleaseHint: '立刻把页面交回 agent——不排队、不延迟',
+  handoffTakeoverHint: '自己操作这个页面；期间改页面的 bcdp_* 调用会立刻返回 USER_CONTROLLING',
 }

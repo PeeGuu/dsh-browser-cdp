@@ -42,6 +42,7 @@ import { CLIENT_BUILD } from './build'
 // 格式化与 spaces 合并器在 space-meta.ts（零中文纯函数，Tab 与浮窗共用）。
 import { SPACE_META_EN, SPACE_META_ZH } from './locales'
 import { createSpacesCoalescer, formatPageCount, formatSpaceMeta, joinMeta, truncateLastActive } from './space-meta'
+import { handoffBarModel, handoffButtonHint } from './handoff-bar'
 
 		// #region CDP browser bridge client: realtime watch-bubble
 		//
@@ -473,6 +474,8 @@ const inject = ['slots', 'locale', 'connection', 'sessions', 'conversation']
 		const SPACES_ROUTE = bcdpRoute('/api/bcdp/spaces')
 		const TRACKING_ROUTE = bcdpRoute('/api/bcdp/tracking')
 		const SWITCH_TAB_ROUTE = bcdpRoute('/api/bcdp/switch-tab')
+		// 接管/交还：面板上唯一的写操作入口。租约在 host 侧，客户端只是按它把按钮画出来。
+		const HANDOFF_ROUTE = bcdpRoute('/api/bcdp/handoff')
 		const EGO_CLOSE_ROUTE = bcdpRoute('/api/bcdp/close')
 		const WATCH_START_ROUTE = bcdpRoute('/api/bcdp/watch/start')
 		const WATCH_SWITCH_ROUTE = bcdpRoute('/api/bcdp/watch/switch')
@@ -814,6 +817,22 @@ const inject = ['slots', 'locale', 'connection', 'sessions', 'conversation']
 #dsh-ego-captcha .dsh-ego-captcha-txt b { color:#ff6961; }
 #dsh-ego-captcha .dsh-ego-captcha-kind { flex:none; font-size:10px; padding:2px 8px; border-radius:999px;
   background: rgba(255,255,255,.12); color:#ffd8d5; text-transform:uppercase; letter-spacing:.4px; }
+
+/* ---- handoff strip (floating panel): who is driving this page ---- */
+#dsh-ego-handoff { display:none; align-items:center; gap:8px; margin:0 14px 9px; padding:8px 11px;
+  border-radius:9px; border:1px solid rgba(77,107,254,.32); background: rgba(77,107,254,.1); color:#dde3ff;
+  flex-wrap: wrap; row-gap:6px; }
+#dsh-ego-handoff.show { display:flex; }
+#dsh-ego-handoff.live { border-color: rgba(255,159,10,.45); background: rgba(255,159,10,.14); color:#ffe8c8; }
+#dsh-ego-handoff .dsh-ego-handoff-txt { flex:2 1 12em; min-width:0; font-size:11.5px; line-height:1.5;
+  overflow-wrap: anywhere; }
+#dsh-ego-handoff.live .dsh-ego-handoff-txt b { color:#ff9f0a; }
+#dsh-ego-handoff .dsh-ego-handoff-btn { flex:none; border:none; border-radius:8px; cursor:pointer;
+  font-size:10.5px; padding:5px 10px; white-space:nowrap; transition: background .15s ease;
+  background: rgba(255,255,255,.14); color:inherit; }
+#dsh-ego-handoff .dsh-ego-handoff-btn:hover { background: rgba(255,255,255,.24); }
+#dsh-ego-handoff .dsh-ego-handoff-btn.primary { background:#0a84ff; color:#fff; }
+#dsh-ego-handoff .dsh-ego-handoff-btn.primary:hover { background:#338cff; }
 
 /* ---- tab bar: frosted pills ---- */
 /* Wrap instead of scrolling: with 4+ tabs a horizontal scrollbar hid the tabs
@@ -2099,6 +2118,10 @@ h('button', { type: 'button', disabled: !writable || isFull(links) || hasCliLink
 						<span class="dsh-ego-captcha-kind" id="dsh-ego-captcha-kind"></span>
 						<button class="dsh-ego-dismiss" type="button" title="${wt('captchaDismiss')}" data-dismiss="captcha">×</button>
 					</div>
+					<div id="dsh-ego-handoff">
+						<span class="dsh-ego-handoff-txt" id="dsh-ego-handoff-txt"></span>
+						<button id="dsh-ego-handoff-btn" class="dsh-ego-handoff-btn" type="button"></button>
+					</div>
 					<div id="dsh-ego-cols">
 						<div class="dsh-ego-maincol">
 							<div id="dsh-ego-body"></div>
@@ -2146,6 +2169,9 @@ h('button', { type: 'button', disabled: !writable || isFull(links) || hasCliLink
 				const loginBtn = panel.querySelector('#dsh-ego-login-btn')
 				const loginNote = panel.querySelector('#dsh-ego-login-note')
 				const captchaEl = panel.querySelector('#dsh-ego-captcha')
+				const handoffEl = panel.querySelector('#dsh-ego-handoff')
+				const handoffTxtEl = panel.querySelector('#dsh-ego-handoff-txt')
+				const handoffBtnEl = panel.querySelector('#dsh-ego-handoff-btn')
 				const captchaKindEl = panel.querySelector('#dsh-ego-captcha-kind')
 				const captchaHintEl = panel.querySelector('#dsh-ego-captcha-hint')
 				const FLUSH_ROUTE = bcdpRoute('/api/bcdp/flush')
@@ -2153,6 +2179,8 @@ h('button', { type: 'button', disabled: !writable || isFull(links) || hasCliLink
 				// button had NO handler at all, so after a host restart the panel
 				// stayed empty until a tool call created a task.
 				const SYNC_ROUTE = bcdpRoute('/api/bcdp/sync')
+				// 接管/交还：与侧栏面板同一条路由、同一个租约（host 侧单例）。
+				const HANDOFF_PANEL_ROUTE = bcdpRoute('/api/bcdp/handoff')
 				// Per-object capture: frames used to follow only the ACTIVE tab, so a
 				// tab that was never active stayed on "暂无截图" forever.
 				const CAPTURE_ROUTE = bcdpRoute('/api/bcdp/capture')
@@ -2868,6 +2896,8 @@ h('button', { type: 'button', disabled: !writable || isFull(links) || hasCliLink
 					maybeShowLoginGuide()
 					// Reflect whether the agent is being asked to verify (CAPTCHA).
 					maybeShowCaptchaGuide()
+					// Reflect who holds the page lease (agent vs a person at the panel).
+					refreshHandoff()
 					// Tab bar always reflects the current open tabs.
 					renderTabs(lastList)
 					if (historyOpen) renderHistory(lastList)
@@ -3582,6 +3612,47 @@ clearTimeout((panel as any)._dshHideT)
 					if (show && captchaKindEl) captchaKindEl.textContent = hit.humanCheck.kind || 'captcha'
 					if (captchaHintEl) captchaHintEl.textContent = linkCaptchaLine(panelLink)
 				}
+				// Handoff strip: who is driving the page, and the one button that flips it.
+				// The words and the button come from the same pure model the sidebar tab
+				// uses (handoff-bar), so the two panels cannot disagree.
+				let lastHandoffAt = 0
+				const applyHandoff = (lease: any) => {
+					if (disposed || !handoffEl) return
+					const bar = handoffBarModel(lease)
+					handoffEl.classList.toggle('show', bar.show)
+					handoffEl.classList.toggle('live', bar.active)
+					if (!handoffTxtEl) return
+					handoffTxtEl.textContent = ''
+					const b = document.createElement('b')
+					b.textContent = wt(bar.titleKey)
+					handoffTxtEl.appendChild(b)
+					if (bar.detailKey) handoffTxtEl.appendChild(document.createTextNode(' — ' + wt(bar.detailKey, bar.detailParams)))
+					if (!handoffBtnEl) return
+					const btn = bar.buttons[0] || null
+					handoffBtnEl.hidden = !btn
+					if (!btn) return
+					handoffBtnEl.textContent = wt(btn.labelKey)
+					handoffBtnEl.title = wt(handoffButtonHint(btn.op))
+					handoffBtnEl.classList.toggle('primary', btn.kind === 'primary')
+					handoffBtnEl.onclick = () => {
+						void fetch(HANDOFF_PANEL_ROUTE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: btn.op }) })
+							.then(r => r.json())
+							.then((j: any) => { if (j && j.lease) applyHandoff(j.lease) })
+							.catch(() => {})
+					}
+				}
+				// 4s 节流：租约倒计时会走，但绝不为了一条横幅把 SSE 的每个事件都变成
+				// 一次 POST；面板本来就在 500ms 级别刷新。
+				const refreshHandoff = () => {
+					if (disposed) return
+					const now = Date.now()
+					if (now - lastHandoffAt < 4000) return
+					lastHandoffAt = now
+					void fetch(HANDOFF_PANEL_ROUTE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'status' }) })
+						.then(r => r.json())
+						.then((j: any) => { if (j && j.lease) applyHandoff(j.lease) })
+						.catch(() => {})
+				}
 				// "已登录，保存" → POST /api/bcdp/flush, which forces the agent
 				// browser's persistent cookies down to its on-disk profile so a
 				// later DSH/browser restart does not drop the login.
@@ -3845,6 +3916,28 @@ clearTimeout((panel as any)._dshHideT)
   flex: none; font-size: 9.5px; padding: 2px 7px; border-radius: 999px;
   background: rgba(255,255,255,.15); text-transform: uppercase; letter-spacing: .3px;
 }
+
+/* ---- handoff strip: who is driving this page ---- */
+/* Blue when a person holds the lease (the agent is blocked, that is the point of
+   the banner); neutral when idle so it reads as a quiet affordance, not a warning. */
+.dsh-ego-side-handoff {
+  display: flex; align-items: center; gap: 7px; margin: 0 10px 7px; padding: 6px 9px;
+  border-radius: 8px; font-size: 11px; line-height: 1.4; flex-wrap: wrap; row-gap: 5px;
+  border: 1px solid rgba(77,107,254,.3); background: rgba(77,107,254,.08);
+}
+.dsh-ego-side-handoff.live {
+  border-color: rgba(255,159,10,.45); background: rgba(255,159,10,.14);
+}
+.dsh-ego-side-handoff-txt { flex: 2 1 11em; min-width: 0; overflow-wrap: anywhere; }
+.dsh-ego-side-handoff.live .dsh-ego-side-handoff-txt b { color: #ff9f0a; }
+.dsh-ego-side-handoff-btn {
+  flex: none; background: rgba(255,255,255,.14); color: inherit; border: none; border-radius: 7px;
+  font-size: 10.5px; padding: 4px 9px; cursor: pointer; white-space: nowrap;
+  transition: background .15s ease;
+}
+.dsh-ego-side-handoff-btn:hover { background: rgba(255,255,255,.24); }
+.dsh-ego-side-handoff-btn.primary { background: #0a84ff; color: #fff; }
+.dsh-ego-side-handoff-btn.primary:hover { background: #338cff; }
 
 /* ---- tab strip: frosted pills ---- */
 /* The SIDEBAR strip is a different component from the floating panel's, and it
@@ -4680,6 +4773,9 @@ clearTimeout((panel as any)._dshHideT)
 				busy: false,
 				showLoginGuide: false,
 				captchaKind: null,
+				// 接管租约快照（`/api/bcdp/handoff` 的 `lease`）。null = 还没问过，
+				// 此时 handoff-bar 不显示——客户端不猜自己的所有权。
+				handoff: null,
 				link: null,
 				trackAll: false,
 				agentActiveId: null,
@@ -4907,7 +5003,7 @@ clearTimeout((panel as any)._dshHideT)
 				if (!self.visible) self._stopWatch(true)
 			}).catch(function () {})
 			if (!this.watchRenewTimer) this.watchRenewTimer = window.setInterval(function () {
-				if (self.visible && self.watchTargetId) { var renewal = self._requestWatch(WATCH_START_ROUTE, { clientId: self.clientId, targetId: self.watchTargetId }); if (renewal) renewal.then(function (status: any) { self._applyCaptureStatus(status) }).catch(function () {}) }
+				if (self.visible && self.watchTargetId) { var renewal = self._requestWatch(WATCH_START_ROUTE, { clientId: self.clientId, targetId: self.watchTargetId }); if (renewal) renewal.then(function (status: any) { self._applyCaptureStatus(status) }).catch(function () {}) ; self._refreshHandoff() }
 			}, 5000)
 		}
 		LivePreviewController.prototype._stopWatch = function (immediate: any) {
@@ -4950,6 +5046,7 @@ clearTimeout((panel as any)._dshHideT)
 		// `spaces` event broadcast by the worker every ~500ms.
 		LivePreviewController.prototype.refresh = function () {
 			var self = this
+			this._refreshHandoff()
 			void (async function () {
 				try {
 					var res = await fetch(SPACES_ROUTE, { cache: 'no-store' })
@@ -4973,8 +5070,43 @@ clearTimeout((panel as any)._dshHideT)
 				}
 			})()
 		}
-		LivePreviewController.prototype._renderEmpty = function () {
-			if (this.lastList.length === 0) this._processSpaces([])
+		// 接管横幅的数据源：`POST /api/bcdp/handoff {op:'status'}`。只读，不改租约。
+		// 5s 一个节拍与镜头续期同频，不额外开一条轮询链；失败时**保留上一份快照**
+		// （网络抖动不该把「有人正在操作」的横幅闪掉），下一次成功再覆盖。
+		LivePreviewController.prototype._refreshHandoff = function () {
+			var self = this
+			if (this.disposed) return
+			postJson(HANDOFF_ROUTE, { op: 'status' }).then(function (payload: any) {
+				if (self.disposed) return
+				var lease = payload && payload.lease ? payload.lease : (payload && payload.ok === false ? null : undefined)
+				if (lease === undefined) return
+				self._setHandoff(lease, false)
+			}).catch(function () {})
+		}
+		// 按钮按下去的路径。`optimistic=true` 时先把结果写进 store —— takeover/release 的
+		// 回包本身就是新快照，所以这就是权威值，不是猜测。
+		LivePreviewController.prototype.requestHandoff = function (op: any) {
+			var self = this
+			return postJson(HANDOFF_ROUTE, { op: op }).then(function (payload: any) {
+				if (self.disposed) return null
+				if (payload && payload.lease) self._setHandoff(payload.lease, true)
+				return payload
+			}).catch(function () { return null })
+		}
+		LivePreviewController.prototype._setHandoff = function (lease: any, force: any) {
+			var self = this
+			// 同一个租约重复入库会让 React 每 5s 重渲染一次横幅（倒计时也会跳），
+			// 所以只在「人是不是在驱动 / 剩余秒数」变化时才写 store。
+			var prev = this.handoff || null
+			var prevActive = handoffBarModel(prev).active
+			var nextActive = handoffBarModel(lease).active
+			var prevSecs = handoffBarModel(prev).detailParams.n
+			var nextSecs = handoffBarModel(lease).detailParams.n
+			this.handoff = lease
+			if (!force && prevActive === nextActive && prevSecs === nextSecs && prev && prev.owner === lease.owner) return
+			this.store.update(function (s: any) { s.handoff = lease })
+		}
+		LivePreviewController.prototype._renderEmpty = function () {			if (this.lastList.length === 0) this._processSpaces([])
 		}
 		LivePreviewController.prototype._processSpaces = function (spaces: any) {
 			if (this.disposed) return
@@ -5754,6 +5886,12 @@ clearTimeout((panel as any)._dshHideT)
 			if (state.captchaKind) {
 				guides.push(h(EgoCaptchaGuide, { key: 'captcha', kind: state.captchaKind, controller: controller, link: state.link }))
 			}
+			// 接管横幅。它排在最前：一行字说清「谁在驱动这个页面」，比登录/验证码提示
+			// 都紧急——它解释的是为什么 agent 停了。
+			var handoffBar = handoffBarModel(state.handoff)
+			if (handoffBar.show) {
+				guides.unshift(h(EgoHandoffGuide, { key: 'handoff', controller: controller, bar: handoffBar }))
+			}
 
 			// Tab strip
 			// Window numbering: only when more than one window is present, numbered by first
@@ -5989,6 +6127,30 @@ clearTimeout((panel as any)._dshHideT)
 					className: 'dsh-ego-side-iconbtn', type: 'button', title: wt('captchaDismiss'),
 					onClick: function () { controller.dismissGuide('captcha') },
 				}, '×')
+			)
+		}
+
+		// 「谁在驱动这个页面」——面板上唯一由人按的租约开关。文案与按钮都由
+		// handoff-bar 的模型给出（纯函数，单测已钉住），这里只负责画与转发点击。
+		function EgoHandoffGuide(props: any) {
+			var controller = props.controller
+			var bar = props.bar
+			var h = React.createElement
+			return h('div', { className: 'dsh-ego-side-handoff' + (bar.active ? ' live' : '') },
+				h('span', { className: 'dsh-ego-side-handoff-txt' },
+					h('b', null, wt(bar.titleKey)),
+					bar.detailKey ? (' — ' + wt(bar.detailKey, bar.detailParams)) : ''
+				),
+				(bar.buttons || []).map(function (btn: any) {
+					return h('button', {
+						key: btn.op,
+						className: 'dsh-ego-side-handoff-btn' + (btn.kind === 'primary' ? ' primary' : ''),
+						type: 'button',
+						// 两个动词都不排队、不重试：title 里说明这一点，别让人以为会稍后生效。
+						title: wt(handoffButtonHint(btn.op)),
+						onClick: function () { void controller.requestHandoff(btn.op) },
+					}, wt(btn.labelKey))
+				})
 			)
 		}
 
