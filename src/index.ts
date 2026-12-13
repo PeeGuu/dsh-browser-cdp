@@ -62,6 +62,7 @@ import { getSharedFfmpegInstallationManager } from './ffmpeg-installation.ts'
 import { SENTINEL, j, str, num, bool, readAll, SAFE_FN, safeEvalWrap } from './util.ts'
 import { mintSnapId, remember as rememberGeneration, isKnown as isKnownSnapId, previousGeneration, deltaBetween, renderDelta } from './ref-generations.ts'
 import { FAILURE_PROPS, normalizeFailure, withFailureProps } from './errors.ts'
+import { CROSS_LAYER_CONFLICT, CROSS_LAYER_WRITES, crossLayerVerdict, desktopAuditPath, readPeerActivity } from './support/cross-layer.ts'
 import {
   buildEventDownloadScript,
   buildHrefProbeScript,
@@ -186,6 +187,32 @@ function declareFailureProps(tool: ToolHandle): ToolHandle {
   const schema = withFailureProps(output.schema)
   if (schema === output.schema) return tool
   return { ...tool, output: { ...output, schema } } as ToolHandle
+}
+
+/**
+ * THE CROSS-LAYER FENCE (task_53), asked once per write tool call.
+ *
+ * The desktop half can press a native window while this half is typing into the page -- sometimes the
+ * very same app (an Electron window with a native dialog over it). Each side publishes its actions as an
+ * append-only audit log with a numeric `ts`, so the question "did the other layer act in the last
+ * ~1s?" is one file-tail read. Inside that window a write is refused with CROSS_LAYER_CONFLICT and
+ * actionSent:false: the call did not happen, and repeating it unchanged is what the model must not do.
+ *
+ * Reads are exempt (looking disturbs nothing and would hide the state that explains the refusal), and a
+ * missing/unreadable peer log means NO conflict -- a rotated log must not disable the browser.
+ * Knobs: BCDP_CROSS_LAYER=0 disables, BCDP_CROSS_LAYER_WINDOW_MS resizes the window.
+ */
+function crossLayerFence(name: string): Record<string, unknown> | null {
+  if (!CROSS_LAYER_WRITES.has(name)) return null
+  if (process.env.BCDP_CROSS_LAYER === '0') return null
+  const peer = readPeerActivity(desktopAuditPath(), { existsSync, readFileSync })
+  const verdict = crossLayerVerdict({
+    peerLastActivityAt: peer.at,
+    now: Date.now(),
+    windowMs: Number(process.env.BCDP_CROSS_LAYER_WINDOW_MS) || undefined,
+  })
+  if (!verdict.conflict) return null
+  return { ok: false, error: `${CROSS_LAYER_CONFLICT}: ${verdict.reason}` }
 }
 
 // ── constants ───────────────────────────────────────────────────────────────
@@ -3773,8 +3800,12 @@ export function apply(ctx: EgoContext, config: RawConfig = {}): void {
       typeof original === 'function'
         ? {
             ...declared,
-            execute: async (a: unknown, e: unknown) =>
-              normalizeFailure(name, await (original as (a: unknown, e: unknown) => Promise<unknown>)(a, e)),
+            execute: async (a: unknown, e: unknown) => {
+              // Before the tool runs, so nothing has been sent when the fence answers.
+              const blocked = crossLayerFence(name)
+              if (blocked) return normalizeFailure(name, blocked)
+              return normalizeFailure(name, await (original as (a: unknown, e: unknown) => Promise<unknown>)(a, e))
+            },
           }
         : tool
     const when = whenFor(name)

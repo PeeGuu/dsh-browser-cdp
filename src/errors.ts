@@ -43,6 +43,9 @@ export const FAILURE_CODES = [
   // been sent) because actionSent:false is already the whole truth for them.
   'STALE_REF',
   'COVERED',
+  // Two layers, one screen: the desktop half acted inside the guard window, so this write would land on
+  // a surface that just moved. Not a permission failure -- the caller was already authorised.
+  'CROSS_LAYER_CONFLICT',
   'UNKNOWN',
 ] as const
 
@@ -140,6 +143,10 @@ export function classifyFailure(message: string): FailureCode {
   if (/timeout|timed out|etimedout/.test(m)) return 'TIMEOUT'
   if (/dialog/.test(m)) return 'DIALOG_BLOCKING'
   if (/captcha|人机验证/.test(m)) return 'CAPTCHA'
+  // Before USER_CONTROLLING: the cross-layer sentence can contain "handoff" (both layers share one lease
+  // vocabulary), and a conflict that got classified as "a person is driving" would send the model to the
+  // wrong recovery.
+  if (/cross[_ -]?layer|desktop layer acted|桌面层刚动过/.test(m)) return 'CROSS_LAYER_CONFLICT'
   if (/user .*control|handoff|taking over|用户.*控制/.test(m)) return 'USER_CONTROLLING'
   if (/space .*(stale|gone|expired)|stale space/.test(m)) return 'SPACE_STALE'
   if (/not reachable|channel is closed|econnrefused|econnreset|browser .*down|no agent browser page/.test(m)) {
@@ -164,7 +171,8 @@ export function retryAdvice(code: FailureCode): RetryAdvice {
   // STALE_REF: retrying the same ref is exactly the wrong move — it now points
   // at a different element. COVERED: the page state has to be re-read before a
   // second attempt means anything.
-  if (code === 'STALE_REF' || code === 'COVERED') return 'reobserve'
+  // Repeating the same call after the ground moved is the one thing that must not happen.
+  if (code === 'STALE_REF' || code === 'COVERED' || code === 'CROSS_LAYER_CONFLICT') return 'reobserve'
   if (code === 'TIMEOUT' || code === 'LOCATOR_NOT_FOUND' || code === 'NO_PAYLOAD') return 'reobserve'
   return 'retry'
 }
@@ -192,6 +200,7 @@ export const FAILURE_HINTS: Record<FailureCode, string> = {
   DIALOG_BLOCKING: '对话框仅由触发调用处置（dialog 参数）；卡死用 bcdp_tab op=close 重建。',
   CAPTCHA: '交给人：bcdp_captcha 或 bcdp_wait_for_human。',
   USER_CONTROLLING: '停下等用户交还控制权（bcdp_space op=takeover）。',
+  CROSS_LAYER_CONFLICT: '先 bcdp_page_info 重读页面（桌面侧刚动过），再重新定位后动作；不要复用旧 ref。',
   SPACE_STALE: '用 bcdp_space op=open 重建空间后重试一次。',
   BROWSER_DOWN: '跑 bcdp_doctor，确认通道与浏览器进程。',
   BACKEND_UNSUPPORTED: '读 references/recovery.md 换后端，不要重试。',

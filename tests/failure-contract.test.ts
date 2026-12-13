@@ -30,6 +30,7 @@ describe('classifyFailure', () => {
     ['stale ref: @7 belongs to an older snapshot', 'STALE_REF'],
     ['the click target is covered by another element', 'COVERED'],
     ['-32000 renderer layout is disabled; start Moli with --lazy or --realtime', 'BACKEND_UNSUPPORTED'],
+    ['cross_layer_conflict: the desktop layer acted 200ms ago', 'CROSS_LAYER_CONFLICT'],
     ['something nobody has seen before', 'UNKNOWN'],
   ]
 
