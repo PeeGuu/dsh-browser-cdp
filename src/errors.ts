@@ -128,6 +128,12 @@ export function classifyFailure(message: string): FailureCode {
   // fine". Collapsing stale into not-found is what let a stale ref read as a
   // retryable miss.
   if (/stale ref|belongs to an older snapshot|no longer one of the last/.test(m)) return 'STALE_REF'
+  // Moli (findings §4.1-④): in `mock` mode the layout-protected methods do not
+  // degrade, they answer `-32000 "renderer layout is disabled…"`. That is a
+  // MODE refusal with one concrete fix — classify it as unsupported (terminal)
+  // instead of letting it fall through to UNKNOWN.
+  if (isMoliLayoutRefusal(message)) return 'BACKEND_UNSUPPORTED'
+  if (/^-?32000\b|"code":-32000/.test(m)) return 'BACKEND_UNSUPPORTED'
   if (/covered by|is covered|occluded|拦截遮挡/.test(m)) return 'COVERED'
   if (/not supported|unsupported|not available on|被拒/.test(m)) return 'BACKEND_UNSUPPORTED'
   if (/locator|not found|no such element|ref .*invalid|stale ref/.test(m)) return 'LOCATOR_NOT_FOUND'
@@ -163,11 +169,22 @@ export function retryAdvice(code: FailureCode): RetryAdvice {
   return 'retry'
 }
 
-/**
- * One concrete next step per code. Generated from the code, never concatenated
+/** The `-32000` layout refusal Moli answers in `mock` mode (findings §4.1-④). */
+export function isMoliLayoutRefusal(message: string): boolean {
+  return /-32000/.test(message) && /renderer layout is disabled|start moli with --lazy|--realtime/.test(message.toLowerCase())
+}
+
+/** One concrete next step per code. Generated from the code, never concatenated
  * from the error string: page content is untrusted data and must not end up in
- * the instruction position.
- */
+ * the instruction position. The moli layout refusal gets its own hint because
+ * "switch backends" is the wrong advice — the same backend works with one
+ * setting changed. */
+export function hintFor(code: FailureCode, message: string): string {
+  return code === 'BACKEND_UNSUPPORTED' && isMoliLayoutRefusal(message) ? MOLI_LAYOUT_HINT : FAILURE_HINTS[code]
+}
+
+const MOLI_LAYOUT_HINT = '把设置 moliLayout 改成 lazy 或 realtime，重开 Moli 行（mock 无布局：截图/截屏/坐标点击不可用）。'
+
 export const FAILURE_HINTS: Record<FailureCode, string> = {
   TIMEOUT: '先 bcdp_snapshot 看当前状态，再决定是否重试。',
   LOCATOR_NOT_FOUND: '重新 bcdp_snapshot 取新的 loc=，不要复用旧 ref。',
@@ -209,6 +226,6 @@ export function normalizeFailure(toolName: string, value: unknown): unknown {
     code,
     retry: retryAdvice(code),
     actionSent: MUTATING_TOOLS.has(toolName),
-    hint: FAILURE_HINTS[code],
+    hint: hintFor(code, message),
   }
 }

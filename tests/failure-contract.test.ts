@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   FAILURE_CODES,
+  hintFor,
   FAILURE_HINTS,
   FAILURE_PROPS,
   MUTATING_TOOLS,
@@ -28,6 +29,7 @@ describe('classifyFailure', () => {
     ['url is required for op=response', 'INVALID_ARGS'],
     ['stale ref: @7 belongs to an older snapshot', 'STALE_REF'],
     ['the click target is covered by another element', 'COVERED'],
+    ['-32000 renderer layout is disabled; start Moli with --lazy or --realtime', 'BACKEND_UNSUPPORTED'],
     ['something nobody has seen before', 'UNKNOWN'],
   ]
 
@@ -38,6 +40,29 @@ describe('classifyFailure', () => {
   it('covers every declared code', () => {
     const produced = new Set(cases.map(([, code]) => code))
     expect([...produced].sort()).toEqual([...FAILURE_CODES].sort())
+  })
+})
+
+describe('moli layout refusal', () => {
+  // mock mode answers -32000 instead of degrading, and "switch backends" is the
+  // wrong advice — the SAME backend works once moliLayout flips to lazy/realtime.
+  it('classifies the -32000 layout refusal as terminal, not unknown', () => {
+    expect(classifyFailure('-32000 renderer layout is disabled; start Moli with --lazy or --realtime')).toBe('BACKEND_UNSUPPORTED')
+  })
+
+  it('replaces the generic unsupported hint with the moliLayout fix', () => {
+    const out = normalizeFailure('bcdp_screenshot', {
+      ok: false,
+      error: '-32000 renderer layout is disabled; start Moli with --lazy or --realtime',
+    }) as { code: string; retry: string; hint: string }
+    expect(out.code).toBe('BACKEND_UNSUPPORTED')
+    expect(out.retry).toBe('never')
+    expect(out.hint).toContain('moliLayout')
+    expect(out.hint).not.toBe(FAILURE_HINTS.BACKEND_UNSUPPORTED)
+  })
+
+  it('leaves an ordinary unsupported error on the generic hint', () => {
+    expect(hintFor('BACKEND_UNSUPPORTED', 'this op is not supported on tabbit backend')).toBe(FAILURE_HINTS.BACKEND_UNSUPPORTED)
   })
 })
 
