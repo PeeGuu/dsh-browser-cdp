@@ -38,6 +38,8 @@ export const SPACE_META_EN: Record<string, string> = {
   tabDesc: 'Live view of the agent browser driven by bcdp_* tools',
   // 接管横幅（handoff-bar）。这四个词是面板上唯一解释「为什么 agent 停了」的字，
   // 所以一条都不能省：谁在驱动、还剩多久、按钮各叫什么。
+  supportOk: 'Desktop support: {tool} ({caller}) · {age}s ago — a native window was driven, not this page.',
+  supportRefused: 'Desktop support refused {tool} ({caller}) · {code}',
   handoffTitle: 'You are driving',
   handoffDetail: 'the agent is paused on this page and gets it back in {n}s',
   handoffIdle: 'The agent is driving',
@@ -67,6 +69,8 @@ export const SPACE_META_ZH: Record<string, string> = {
   staleReconnect: '重连',
   staleSent: '重连中…',
   tabDesc: '实时观察 agent 浏览器画面（bcdp_* 工具）',
+  supportOk: '桌面支持：{tool}（{caller}）· {age} 秒前——驱动的是原生窗口，不是本页。',
+  supportRefused: '桌面支持被拒：{tool}（{caller}）· {code}',
   handoffTitle: '你正在操作',
   handoffDetail: 'agent 已暂停动这个页面，{n}s 后自动交还',
   handoffIdle: 'agent 正在操作',

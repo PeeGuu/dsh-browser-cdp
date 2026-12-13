@@ -848,6 +848,17 @@ const inject = ['slots', 'locale', 'connection', 'sessions', 'conversation']
 #dsh-ego-handoff .dsh-ego-handoff-btn.primary { background:#0a84ff; color:#fff; }
 #dsh-ego-handoff .dsh-ego-handoff-btn.primary:hover { background:#338cff; }
 
+/* ---- support strip (floating panel): the desktop side was asked for help ----
+   A support call happens on a NATIVE window, so nothing in this viewer changes while the machine is
+   being driven. Without this line the panel looks idle during exactly the moments it is not. */
+#dsh-ego-support { display:none; align-items:center; gap:8px; margin:0 14px 9px; padding:7px 11px;
+  border-radius:9px; border:1px solid rgba(140,150,170,.34); background: rgba(140,150,170,.12); color:#dfe3ee;
+  flex-wrap: wrap; row-gap:6px; }
+#dsh-ego-support.show { display:flex; }
+#dsh-ego-support.refused { border-color: rgba(255,110,110,.42); background: rgba(255,110,110,.12); color:#ffdcdc; }
+#dsh-ego-support .dsh-ego-support-txt { flex:1 1 12em; min-width:0; font-size:11px; line-height:1.5;
+  overflow-wrap: anywhere; }
+
 /* ---- tab bar: frosted pills ---- */
 /* Wrap instead of scrolling: with 4+ tabs a horizontal scrollbar hid the tabs
    the user was looking for, and the scrollbar itself ate a row of space. */
@@ -2136,6 +2147,7 @@ h('button', { type: 'button', disabled: !writable || isFull(links) || hasCliLink
 						<span class="dsh-ego-handoff-txt" id="dsh-ego-handoff-txt"></span>
 						<button id="dsh-ego-handoff-btn" class="dsh-ego-handoff-btn" type="button"></button>
 					</div>
+					<div id="dsh-ego-support"><span class="dsh-ego-support-txt" id="dsh-ego-support-txt"></span></div>
 					<div id="dsh-ego-cols">
 						<div class="dsh-ego-maincol">
 							<div id="dsh-ego-body"></div>
@@ -2186,6 +2198,8 @@ h('button', { type: 'button', disabled: !writable || isFull(links) || hasCliLink
 				const handoffEl = panel.querySelector('#dsh-ego-handoff')
 				const handoffTxtEl = panel.querySelector('#dsh-ego-handoff-txt')
 				const handoffBtnEl = panel.querySelector('#dsh-ego-handoff-btn')
+				const supportEl = panel.querySelector('#dsh-ego-support')
+				const supportTxtEl = panel.querySelector('#dsh-ego-support-txt')
 				const captchaKindEl = panel.querySelector('#dsh-ego-captcha-kind')
 				const captchaHintEl = panel.querySelector('#dsh-ego-captcha-hint')
 				const FLUSH_ROUTE = bcdpRoute('/api/bcdp/flush')
@@ -3650,9 +3664,25 @@ clearTimeout((panel as any)._dshHideT)
 					handoffBtnEl.onclick = () => {
 						void fetch(HANDOFF_PANEL_ROUTE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: btn.op }) })
 							.then(r => r.json())
-							.then((j: any) => { if (j && j.lease) applyHandoff(j.lease) })
+							.then((j: any) => { if (j && j.lease) applyHandoff(j.lease); if (j) applySupport(j.support) })
 							.catch(() => {})
 					}
+				}
+				// Support strip: the desktop side was asked for help with a NATIVE window. Nothing in this
+				// viewer changes during that call, so the only way a watcher learns it happened is this
+				// line -- which is why it is rendered from the host's answer rather than inferred here.
+				const applySupport = (support: any) => {
+					if (disposed || !supportEl) return
+					const active = !!(support && support.active)
+					supportEl.classList.toggle('show', active)
+					supportEl.classList.toggle('refused', active && support.ok === false)
+					if (!active || !supportTxtEl) return
+					supportTxtEl.textContent = wt(support.ok === false ? 'supportRefused' : 'supportOk', {
+						tool: String(support.tool || 'wpm'),
+						caller: String(support.caller || 'bcdp'),
+						age: String(support.ageSec ?? 0),
+						code: String(support.refusal || ''),
+					})
 				}
 				// 4s 节流：租约倒计时会走，但绝不为了一条横幅把 SSE 的每个事件都变成
 				// 一次 POST；面板本来就在 500ms 级别刷新。
@@ -3663,7 +3693,7 @@ clearTimeout((panel as any)._dshHideT)
 					lastHandoffAt = now
 					void fetch(HANDOFF_PANEL_ROUTE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'status' }) })
 						.then(r => r.json())
-						.then((j: any) => { if (j && j.lease) applyHandoff(j.lease) })
+						.then((j: any) => { if (j && j.lease) applyHandoff(j.lease); if (j) applySupport(j.support) })
 						.catch(() => {})
 				}
 				// "已登录，保存" → POST /api/bcdp/flush, which forces the agent

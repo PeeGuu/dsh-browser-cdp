@@ -31,6 +31,7 @@ import type { CliFramePoller, CliFramePollerStatus } from './cast/cli-frame-poll
 import type { PanelActionRunner } from './cast/panel-actions.ts'
 import { inputAuditSite, PANEL_ACTIONS, recordPanelAction, refusalReason, routeAuditSite, withAudit } from './cast/panel-audit-wire.ts'
 import { panelHandoff } from './cast/handoff.ts'
+import { supportNotice } from './support/support-notice.ts'
 
 const WORKER_BIN = fileURLToPath(new URL('../bin/cdp-cast-worker.mjs', import.meta.url))
 
@@ -1340,7 +1341,10 @@ export function initCastServer(
         : ({} as Record<string, unknown>)
       const op = typeof body.op === 'string' ? body.op.trim() : ''
       const out = panelHandoff(op, body)
-      return sendJson(res, out.status, out.payload)
+      // The support notice rides the answer the panel ALREADY polls every 4s, so a desktop-side action
+      // shows up without a second route, a second timer, or a second source of truth about "what just
+      // happened". Additive: a payload with no support state adds `support.active: false`.
+      return sendJson(res, out.status, { ...out.payload, support: supportNotice() })
     },
   })
 
