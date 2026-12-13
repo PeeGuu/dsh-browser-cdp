@@ -149,8 +149,8 @@ export interface FetchRenderedOk {
   /**
    * 1.17.0: human-verification probe run in the page context right before the
    * DOM grab. Optional so union-search >= 0.13.0 consumers stay no-op safe.
-   * kind mirrors captcha.ts: recaptcha | hcaptcha | turnstile | cloudflare |
-   * captcha | null.
+   * kind comes from worker/human-check.ts (one source for every probe):
+   * recaptcha | hcaptcha | turnstile | cloudflare | geetest | slider | text | null.
    */
   humanCheck?: { detected: boolean; kind: string | null }
   /**

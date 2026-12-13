@@ -17,6 +17,7 @@ import { BCDP_CDP_ENGINE, capabilitiesFromEnvValue } from '../cdp/capabilities.t
 import { clampViewportSize, widthWithDelta, computeWindowBounds, aspectHeight } from './window-size.ts'
 import { createEndpointResolver, pickForegroundId, type EndpointIO } from './endpoint-authority.ts'
 import { defaultLauncherStatePath } from '../cdp/launcher.ts'
+import { buildSsrHumanProbe } from './human-check.ts'
 
 const SENTINEL = '@@DSH_RESULT@@'
 /**
@@ -68,13 +69,7 @@ try { castConfig = { ...castConfig, ...JSON.parse(process.argv[2] || '{}') } as 
  * which is the only reliable "which tab is the user actually looking at").
  * All four ride the SAME 5s-throttled probe — no extra CDP call.
  */
-const HUMAN_PROBE_JS = `(() => {
-  const readyState=document.readyState,dpr=(window.devicePixelRatio||1),visibilityState=document.visibilityState;
-  const el=document.querySelector('iframe[src*="recaptcha"],.g-recaptcha,.h-captcha,iframe[src*="hcaptcha"],.cf-turnstile,iframe[src*="turnstile"],iframe[src*="cloudflare"],#challenge-form,.challenge-form,#captcha,.captcha');
-  if(el)return{detected:true,kind:/recaptcha/i.test(el.outerHTML)?'recaptcha':/hcaptcha/i.test(el.outerHTML)?'hcaptcha':/turnstile/i.test(el.outerHTML)?'turnstile':'captcha',readyState:readyState,dpr:dpr,visibilityState:visibilityState};
-  const t=((document.body&&document.body.innerText)||'').slice(0,120000).toLowerCase();
-  return /verify you are human|your activity looks unusual|captcha|i.?m not a robot|人机验证|安全验证|我是人类|验证码|滑块验证/.test(t)?{detected:true,kind:'captcha',readyState:readyState,dpr:dpr,visibilityState:visibilityState}:{detected:false,kind:null,readyState:readyState,dpr:dpr,visibilityState:visibilityState};
-})()`
+const HUMAN_PROBE_JS = buildSsrHumanProbe()
 
 interface SseClient {
   res: ServerResponse
