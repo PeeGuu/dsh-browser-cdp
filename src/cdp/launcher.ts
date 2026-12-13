@@ -18,12 +18,13 @@
  * - No reverse fallback: `local` mode failures never reach out to a remote
  *   endpoint, and vice versa (T2.16).
  */
-import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process'
+import { spawn as nodeSpawn, spawnSync as nodeSpawnSync, type ChildProcess } from 'node:child_process'
 import { createServer } from 'node:net'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { obscuraFontArgv, resolveObscuraFontPlan, type FontProbe } from '../fonts.ts'
+import type { MoliLayout } from '../types.ts'
 
 // ── injectable IO ───────────────────────────────────────────────────────────
 
@@ -577,6 +578,156 @@ export function defaultObscuraStorageDir(): string {
   return join(homedir(), '.dsh', 'cache', 'dsh-browser-cdp', 'obscura-profile')
 }
 
+// ── Moli serve engine (managed, native on every platform) ───────────────────
+
+/**
+ * Flags the plugin OWNS on a managed `moli serve`; the user may not override
+ * them through `moliArgs`.
+ *
+ * Verified against `moli serve --help` (1.1.31, findings §4.1):
+ *   - `--host` / `-p,--port`: how the plugin finds the serve again.
+ *   - `-P,--profile-dir`: without it Moli stores browser state in `%TEMP%`,
+ *     which fails outright under this machine's ACL (`os error 5`) — the
+ *     managed profile dir is not optional.
+ *   - `--cookie-jar`: writes cookies on graceful shutdown; the plugin never
+ *     terminates gracefully, so accepting it would promise persistence it
+ *     cannot deliver (see findings §2.1 — persistence is the profile dir).
+ *   - `--screencast-interval-ms`: requires `--lazy`/`--realtime`, i.e. it only
+ *     makes sense once the layout knob is on; the plugin pairs the two itself.
+ *   - `--mock` / `--lazy` / `-l` / `--realtime` / `--scrollbars`: the layout
+ *     knob owns them (`moliLayout`), and `--mock` conflicts with the other two.
+ *   - Keep the obscura-shaped names as well (`--address`, `--workers`,
+ *     `--ready-file`): harmless here, but it means one argv filter serves both
+ *     managed-serve engines and a copied config cannot leak a foreign flag in.
+ */
+export const MOLI_BLOCKED_ARGS = [
+  '--host', '--port', '-p', '--address', '--workers', '--ready-file',
+  '-P', '--profile-dir', '--cookie-jar', '--screencast-interval-ms',
+  '--mock', '--lazy', '-l', '--realtime', '--scrollbars',
+] as const
+
+/**
+ * Moli discovery: explicit path → PATH → platform install roots → `''`.
+ *
+ * **Probe only, never download.** Moli's installer is `curl … | sh`; running
+ * that for the user is a supply-chain decision this plugin does not take (the
+ * same call obscura made). An empty result is the honest "not installed" state
+ * the link row renders — the readiness gate is never reached.
+ *
+ * The explicit path wins unconditionally: the user owns that binary, and a
+ * cache copy must never shadow it.
+ */
+export function discoverMoliBinary(
+  explicit: string,
+  platform: string,
+  exists: (path: string) => boolean,
+  pathEnv: string = process.env.PATH ?? '',
+): string {
+  if (explicit !== '') return explicit
+  const name = platform === 'win32' ? 'moli.exe' : 'moli'
+  for (const dir of pathEnv.split(platform === 'win32' ? ';' : ':')) {
+    const trimmed = dir.trim().replace(/^"|"$/g, '')
+    if (trimmed === '') continue
+    const candidate = join(trimmed, name)
+    if (exists(candidate)) return candidate
+  }
+  const home = homedir()
+  const candidates: string[] =
+    platform === 'win32'
+      ? [
+          join(process.env.LOCALAPPDATA ?? '', 'Programs', 'moli', 'moli.exe'),
+          'C:/Program Files/moli/moli.exe',
+          join(home, '.dsh', 'cache', 'dsh-browser-cdp', 'bin', 'moli.exe'),
+        ]
+      : [
+          '/usr/local/bin/moli',
+          '/opt/homebrew/bin/moli',
+          join(home, '.local', 'bin', 'moli'),
+          join(home, '.dsh', 'cache', 'dsh-browser-cdp', 'bin', 'moli'),
+        ]
+  for (const candidate of candidates) {
+    if (candidate !== '' && exists(candidate)) return candidate
+  }
+  return ''
+}
+
+/** Default profile dir for a managed moli serve (never a user profile). */
+export function defaultMoliStorageDir(): string {
+  return join(homedir(), '.dsh', 'cache', 'dsh-browser-cdp', 'moli-profile')
+}
+
+/**
+ * The serve binary's own version string (`moli --version`), or `''` when it
+ * cannot answer.
+ *
+ * A doctor line saying "version: (unknown)" is worthless when the user is
+ * debugging a flag that only exists in 1.1.x, so this asks the binary instead of
+ * guessing from the filename. Short timeout, no shell, never throws.
+ */
+export function moliBinaryVersion(
+  bin: string,
+  run: (bin: string, args: readonly string[]) => { status: number | null; stdout: string; error?: Error } =
+    (path, args) => {
+      try {
+        const out = nodeSpawnSync(path, [...args], { encoding: 'utf8', timeout: 2000, windowsHide: true })
+        return { status: out.status, stdout: out.stdout ?? '', ...(out.error ? { error: out.error } : {}) }
+      } catch (error) {
+        return { status: null, stdout: '', error: error as Error }
+      }
+    },
+): string {
+  if (bin === '') return ''
+  try {
+    const out = run(bin, ['--version'])
+    if (out.error !== undefined || out.status !== 0) return ''
+    // "moli 1.1.31" / "moli.exe 1.1.31" → keep the first version-shaped token.
+    return out.stdout.trim().split(/\s+/).find((token) => /^\d+\.\d+/.test(token)) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * Assemble `moli serve --host 127.0.0.1 --port <port> --profile-dir <dir>`.
+ *
+ * `--profile-dir` is mandatory (see `MOLI_BLOCKED_ARGS`). The layout knob maps
+ * 1:1 onto Moli's real switches — `mock` is the serve default (deterministic
+ * compatibility geometry, no layout/paint, so screenshot / screencast /
+ * coordinate input answer `-32000`), `lazy` enables on-demand layout and
+ * `realtime` keeps it live. There is no `--layout` flag in 1.1.31; passing one
+ * fails the start outright.
+ */
+export function buildMoliServeArgs(options: {
+  port: number
+  profileDir: string
+  layout?: MoliLayout
+  extra?: string
+}): string[] {
+  const userArgs: string[] = []
+  let skipNext = false
+  for (const arg of (options.extra ?? '').split(/\s+/).map((token) => token.trim())) {
+    if (arg === '') continue
+    if (skipNext) { skipNext = false; continue }
+    const blocked = MOLI_BLOCKED_ARGS.find((b) => arg === b || arg.startsWith(`${b}=`))
+    if (blocked !== undefined) {
+      // A bare managed flag swallows its value too (`--port 9223`).
+      if (arg === blocked) skipNext = true
+      continue
+    }
+    userArgs.push(arg)
+  }
+  const layoutFlags =
+    options.layout === 'lazy' ? ['--lazy'] : options.layout === 'realtime' ? ['--realtime'] : []
+  return [
+    'serve',
+    '--host', '127.0.0.1',
+    '--port', String(options.port),
+    '--profile-dir', options.profileDir,
+    ...layoutFlags,
+    ...userArgs,
+  ]
+}
+
 // ── registry (T2.13 singleton) ──────────────────────────────────────────────
 
 export interface LauncherRecord {
@@ -585,10 +736,26 @@ export interface LauncherRecord {
   userDataDir: string
   endpoint: string
   startedAt: number
-  /** Lightpanda backend — which engine this record owns. Absent on pre-Lightpanda rows = 'chrome'. */
+  /** Managed serve backend — which engine this record owns. Absent on pre-Lightpanda rows = 'chrome'. */
   engine?: LaunchEngine
-  /** Obscura backend — cookie/profile dir the managed serve was started with. */
+  /** Managed serve backend (obscura/moli) — cookie/profile dir the serve was started with. */
   storageDir?: string
+  /**
+   * Moli backend — the layout the serve was started with. A capability switch,
+   * so a reuse must compare it: `mock` cannot screenshot, and silently keeping
+   * a mock serve after the user asks for `lazy` would look like a broken plugin.
+   */
+  layout?: MoliLayout
+}
+
+/** Any persisted layout value → a layout the argv builder understands. */
+function asMoliLayout(value: unknown): MoliLayout {
+  return value === 'lazy' || value === 'realtime' ? value : 'mock'
+}
+
+/** Any persisted/unknown engine string → the LaunchEngine it belongs to. */
+function asLaunchEngine(value: unknown): LaunchEngine {
+  return value === 'lightpanda' || value === 'obscura' || value === 'moli' ? value : 'chrome'
 }
 
 export function defaultLauncherStatePath(): string {
@@ -611,10 +778,11 @@ function readRecord(path: string, io: ReturnType<typeof defaultIo>): LauncherRec
       userDataDir: typeof parsed.userDataDir === 'string' ? parsed.userDataDir : '',
       endpoint: typeof parsed.endpoint === 'string' ? parsed.endpoint : '',
       startedAt: typeof parsed.startedAt === 'number' ? parsed.startedAt : 0,
-      engine: parsed.engine === 'lightpanda' ? 'lightpanda' : parsed.engine === 'obscura' ? 'obscura' : 'chrome',
-      // Obscura backend — the managed serve's own identity, so the doctor can
-      // report pid/port/profile without re-reading anything else.
-      ...(parsed.engine === 'obscura' && typeof parsed.storageDir === 'string' ? { storageDir: parsed.storageDir } : {}),
+      engine: asLaunchEngine(parsed.engine),
+      // Managed serve backends (obscura/moli) — the serve's own identity, so the
+      // doctor can report pid/port/profile without re-reading anything else.
+      ...(asLaunchEngine(parsed.engine) !== 'chrome' && typeof parsed.storageDir === 'string' ? { storageDir: parsed.storageDir } : {}),
+      ...(parsed.engine === 'moli' ? { layout: asMoliLayout(parsed.layout) } : {}),
     }
   } catch {
     return null
@@ -883,6 +1051,107 @@ export async function launchObscuraServe(
 
   ioImpl.writeFile(statePath, JSON.stringify({
     pid, port, userDataDir: storageDir, endpoint, startedAt: now(), engine: 'obscura', storageDir,
+  } satisfies LauncherRecord, null, 2))
+  return { ok: true, reused: false, endpoint, pid, port, storageDir }
+}
+
+/**
+ * Outcome of `launchMoliServe` (adds the resolved profile dir to the shared shape).
+ */
+export type MoliLaunchOutcome =
+  | { ok: true; reused: boolean; endpoint: string; pid: number; port: number; storageDir: string }
+  | { ok: false; code: 'binary-not-found' | 'launch-exited' | 'not-ready' | 'spawn-failed'; message: string }
+
+/**
+ * Launch (or reuse) the managed `moli serve`.
+ *
+ * Same singleton shape as `launchObscuraServe` — one registry file, one slot,
+ * readiness = `/json/version` answers — with two moli-specific rules:
+ *   - `--profile-dir` is always passed: without it the serve puts storage in
+ *     `%TEMP%` and this machine's ACL turns that into `os error 5` before the
+ *     port ever opens (findings §4.1-⑤).
+ *   - Reuse is layout-aware. The layout is a CAPABILITY switch (mock cannot
+ *     screenshot / screencast), so a serve started as `mock` is stopped and
+ *     replaced when the setting now says `lazy`/`realtime`.
+ *
+ * Reuse also never crosses engines: a live chrome/lightpanda/obscura record is
+ * killed first (the singleton contract).
+ */
+export async function launchMoliServe(
+  options: {
+    servePath?: string
+    storageDir?: string
+    layout?: MoliLayout
+    extraArgs?: string
+    statePath?: string
+    timeoutMs?: number
+    platform?: string
+  },
+  io?: LaunchIo,
+): Promise<MoliLaunchOutcome> {
+  const ioImpl = { ...defaultIo(), ...(io ?? {}) }
+  const now = ioImpl.now
+  const sleep = ioImpl.sleep
+  const statePath = options.statePath ?? defaultLauncherStatePath()
+  const platform = options.platform ?? process.platform
+  const layout = asMoliLayout(options.layout ?? 'mock')
+
+  const record = readRecord(statePath, ioImpl)
+  if (record && record.engine !== 'moli' && ioImpl.isAlive(record.pid)) {
+    // Singleton exclusivity: a live chrome/lightpanda/obscura instance loses the slot.
+    ioImpl.killTree(record.pid)
+    ioImpl.removeFile(statePath)
+  }
+  const live = readRecord(statePath, ioImpl)
+  if (live && live.engine === 'moli' && asMoliLayout(live.layout) === layout && ioImpl.isAlive(live.pid)
+    && (await ioImpl.fetchVersion(`http://127.0.0.1:${live.port}/json/version`)).ok) {
+    return { ok: true, reused: true, endpoint: live.endpoint, pid: live.pid, port: live.port, storageDir: live.storageDir ?? options.storageDir ?? defaultMoliStorageDir() }
+  }
+  if (live && live.engine === 'moli' && ioImpl.isAlive(live.pid)) {
+    // Same engine, different layout: the serve cannot switch modes in place.
+    ioImpl.killTree(live.pid)
+    ioImpl.removeFile(statePath)
+  }
+
+  const bin = discoverMoliBinary(options.servePath ?? '', platform, ioImpl.exists)
+  if (bin === '') {
+    return { ok: false, code: 'binary-not-found', message: 'no moli binary found. Install moli and point servePath on the moli link at it (the plugin never downloads it for you).' }
+  }
+  const storageDir = options.storageDir !== undefined && options.storageDir !== '' ? options.storageDir : defaultMoliStorageDir()
+  try { mkdirSync(storageDir, { recursive: true }) } catch { /* the serve will report it */ }
+
+  const port = await ioImpl.makePort()
+  const args = buildMoliServeArgs({ port, profileDir: storageDir, layout, extra: options.extraArgs })
+
+  let pid = 0
+  try {
+    pid = ioImpl.spawn(bin, args).pid
+  } catch (error) {
+    return { ok: false, code: 'spawn-failed', message: String((error as Error).message ?? error) }
+  }
+  if (!pid) return { ok: false, code: 'spawn-failed', message: 'spawn returned no pid' }
+
+  const endpoint = `http://127.0.0.1:${port}`
+  const deadline = now() + (options.timeoutMs ?? 20000)
+  let spawnPidGone = false
+  for (;;) {
+    let versionOk = false
+    try { versionOk = (await ioImpl.fetchVersion(`${endpoint}/json/version`)).ok } catch { /* not up yet */ }
+    if (versionOk) break
+    if (!ioImpl.isAlive(pid)) spawnPidGone = true
+    if (now() >= deadline) {
+      if (spawnPidGone) {
+        return { ok: false, code: 'launch-exited', message: `moli exited before opening the debugging port (pid ${pid}) — run '${bin} serve --profile-dir <dir>' by hand to see why` }
+      }
+      ioImpl.killTree(pid)
+      ioImpl.removeFile(statePath)
+      return { ok: false, code: 'not-ready', message: `moli did not answer ${endpoint}/json/version within the readiness window` }
+    }
+    await sleep(250)
+  }
+
+  ioImpl.writeFile(statePath, JSON.stringify({
+    pid, port, userDataDir: storageDir, endpoint, startedAt: now(), engine: 'moli', storageDir, layout,
   } satisfies LauncherRecord, null, 2))
   return { ok: true, reused: false, endpoint, pid, port, storageDir }
 }
