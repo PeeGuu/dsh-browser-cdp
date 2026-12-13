@@ -8,7 +8,7 @@ export const EGO_HELP_INDEX: Record<string, string> = {
   overview:
     'CDP 浏览器代理：结构化浏览器工具。导航/交互/观察/表单/网络/等待/键鼠皆有专项工具，另提供 bcdp_help(本索引)、bcdp_doctor(体检)、bcdp_script(自由脚本逃生舱；verbatim:true 为裸 heredoc)。连接与激活见 topic=links。' +
     'If a bcdp_* tool is missing from your list, read topic=injection first: tools are tiered and only core stays resident. ' +
-    '分类见: tools / navigate / observe / input / keyboard-mouse / form / wait / network / login / script / doctor / lightpanda / injection。用 `topic` 查询，或直接给工具名。',
+    '分类见: tools / navigate / observe / input / keyboard-mouse / form / wait / network / login / script / doctor / lightpanda / moli / injection。用 `topic` 查询，或直接给工具名。',
   tools:
     '工具清单: bcdp_status, bcdp_space(+op:open/close/list/handoff/takeover), bcdp_snapshot, bcdp_navigate, bcdp_tab, bcdp_click(+double), bcdp_fill, bcdp_js, bcdp_cdp, bcdp_screenshot(+selector), bcdp_page_info, bcdp_wait(+op:duration/selector/url/response/load/function/request/event), bcdp_key(+text/type/insert), bcdp_hover, bcdp_read_element, bcdp_select, bcdp_drag, bcdp_scroll, bcdp_upload, bcdp_check, bcdp_dialog, bcdp_download, bcdp_http, bcdp_captcha, bcdp_auth_flush, bcdp_login_import, bcdp_help, bcdp_doctor, bcdp_console(+op:drain/peek), bcdp_script(+verbatim), bcdp_jev_status, bcdp_jev_frame, bcdp_jev_attempt, bcdp_jev_ask, bcdp_jev_run。',
   links:
@@ -53,6 +53,12 @@ export const EGO_HELP_INDEX: Record<string, string> = {
     '安装——linux/macOS：`curl -fsSL https://pkg.lightpanda.io/install.sh | bash`（装入 ~/.local/bin，确保 PATH 含它），`lightpanda serve --host 127.0.0.1 --port 9222`；' +
     'Windows：无原生版，用 WSL2（管理员 `wsl --install`，WSL 内同上；WSL2 自动把端口映射到宿主 localhost）或 Docker（`docker run -d -p 127.0.0.1:9222:9222 lightpanda/browser:nightly`）。' +
     '可用：navigate/js/click/fill/key/snapshot(AX树)/http/login_import 等；降级：截图=PNG 文本渲染（jev 输出带 engine/rendering 元数据）；关闭：观察窗实时画面、面板点选、bcdp_download（调用即结构化报错）、auth_flush（返回 degraded）',
+  moli:
+    'Moli 作为后端（受管无头 Rust/rusty_v8 引擎，1.1.x）：设置面板「添加 Moli（受管）」→ 受管 serve 行（本机单例：复用/拉起/停止由插件负责）+ 可配 `layout`；激活后 `bcdp_*` 走 ego 注入路径（一个 serve 进程 = 一个浏览器上下文，所以每次调用共享同一个暖浏览器）。' +
+    '**只探测不代下载**：`servePath` 留空 = 按 PATH → %LOCALAPPDATA%\\Programs\\moli → Program Files 探测；探测不到就是不可用，插件不会替你跑官方的 curl|sh 安装脚本。' +
+    '**layout 是能力开关，不是性能档**：`mock`（默认）= 无布局/不渲染 → 截图 / 实时画面 / 坐标点击一律 `-32000`（错误会直接说「把 moliLayout 改成 lazy/realtime」，不要换后端重试）；`lazy` = 按需布局（要像素能力就选它）；`realtime` = 保持布局常开（实验性）。这是唯一能开观察窗的轻量引擎（前提 layout≠mock）。' +
+    '**不支持就显式报错，绝不回退**：moli 通道上不可用的工具返回结构化错误码（BACKEND_UNSUPPORTED 等），不会静默落到 ego/Chrome 路径——这是刻意设计，迁移时按 references/recovery.md 换后端，而不是重试。' +
+    'cookie/IndexedDB 落在 `--profile-dir` 指定的受管目录（默认 <stateDir>/moli-profile）；不传会落到 %TEMP%，本机 ACL 下直接 os error 5。',
   judge:
     'JEV/Laya 判定（阶段 10）：机械采集「截图 + 编号 DOM + 意图 + 操作进度」→ 组装问题 → 取选择 → 执行 → 验证。' +
     '判定器只能回传编号，绝不给选择器（幻觉选择器在结构上不可能）。' +
