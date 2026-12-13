@@ -15,7 +15,7 @@
 - React peer 判据复核：唯一命中 tabbit-cli-link.ts:803 是注释里的 CSS 属性（假阳），判 WIDEN。
 - 验证：version-guard --check 对 package.json / dsh-plugin.json / CLIENT_BUILD 三处一致判 OK。
 
-## Unreleased
+## 1.31.0 (2026-12-14)
 
 **第六类通道 Moli（受管无头引擎，路线 A：注入端点）+ `cdp` 线接 chrome-headless-shell。**
 
@@ -36,7 +36,9 @@
 
 - 新增 `tests/moli-launcher.test.ts`（18）、`tests/moli-runtime.test.ts`（5）与 runtime/frame-source/obscura-runtime/失败契约的同步断言。
 
-**适配 DSH 0.3：注册面按宿主三路分派（A `when` / B `AgentToolRegistry` / C 实例级），`engines.dsh` 上界收到 `<0.4.0-0`（0.4 未验证，不虚报可用）。**
+### DSH 0.3 注册面适配
+
+**注册面按宿主三路分派（A `when` / B `AgentToolRegistry` / C 实例级），`engines.dsh` 上界收到 `<0.4.0-0`（0.4 未验证，不虚报可用）。**
 
 ### 为什么
 
