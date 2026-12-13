@@ -38,6 +38,7 @@ import { chromeCandidatesFor } from './cdp/launcher.ts'
 import { importLoginCookies, resolveEgoStateDir } from './login-import.ts'
 import { TOOL_ACTION_LABELS, initCastServer, markEgoToolCall, getLastEgoActivity, onEgoActivity, setAttachEndpoint, recycleWorker, getCliPollStatus, getAttachEndpoint, broadcastCliFrames, broadcastCliSpaces, getCliTrackAll, pushFocus, panelWatcherCount, getWatchCounters } from './cast-server.ts'
 import { CliFramePoller, buildFrameScript, FRAME_SENTINEL } from './cast/cli-frame-poller.ts'
+import { humanizeEnabled, humanizePath, humanizedDragScript, HUMANIZE_ENV } from './cast/trajectory.ts'
 import { BROWSER_FETCH_SERVICE_NAME, createBrowserFetchService } from './browser-fetch.ts'
 import { QUICK_SEARCH_SERVICE_NAME, createQuickSearchService } from './quick-search-service.ts'
 import { buildEgoCloseTabScript, buildEgoListTabsScript, buildEgoNavigateScript, buildEgoSwitchTabScript, buildEgoWindowSizeScript, parsePanelResult, type PanelActionOutcome, type PanelActionRunner } from './cast/panel-actions.ts'
@@ -213,6 +214,36 @@ function crossLayerFence(name: string): Record<string, unknown> | null {
   })
   if (!verdict.conflict) return null
   return { ok: false, error: `${CROSS_LAYER_CONFLICT}: ${verdict.reason}` }
+}
+
+/**
+ * The humanised drag body (G-17 opt-in). A drag through N points becomes a drag through N points plus an
+ * interpolated walk between each pair; the buttons go down at the first point and up at the last, exactly
+ * as `page.mouse.drag` does.
+ *
+ * WHY IT IS A SCRIPT STRING AND NOT A LOOP HERE. The moves have to happen in the BROWSER (the page's own
+ * event loop is what the app sees); this file only writes the program that does them.
+ */
+function buildHumanizedDrag(pts: number[]): string {
+  const pairs: Array<[number, number]> = []
+  for (let i = 0; i + 1 < pts.length; i += 2) pairs.push([pts[i], pts[i + 1]])
+  const lines: string[] = []
+  const first = pairs[0]
+  if (!first) return "await page.mouse.drag([])\n"
+  lines.push(`await page.mouse.move(${first[0]}, ${first[1]})`)
+  lines.push('await page.mouse.down()')
+  for (let i = 1; i < pairs.length; i += 1) {
+    const path = humanizePath(
+      { x: pairs[i - 1][0], y: pairs[i - 1][1] },
+      { x: pairs[i][0], y: pairs[i][1] },
+      { seed: 1 + i },
+    )
+    lines.push(humanizedDragScript(path).trimEnd())
+  }
+  const last = pairs[pairs.length - 1]
+  lines.push(`await page.mouse.move(${last[0]}, ${last[1]})`)
+  lines.push('await page.mouse.up()')
+  return lines.join('\n') + '\n'
 }
 
 // ── constants ───────────────────────────────────────────────────────────────
@@ -6560,7 +6591,11 @@ function registerActionTools(ctx: EgoContext, cfg: EgoRuntimeConfig, reg: (tool:
           ? `await page.locator(${j(str(args.from, ''))}).dragTo(page.locator(${j(
               str(args.to, ''),
             )}))\n`
-          : `const __pts = ${j(pts)}\nconst __coords=[];for(let __i=0;__i<__pts.length;__i+=2){__coords.push([__pts[__i],__pts[__i+1]])}\nawait page.mouse.drag(__coords)\n`
+          : humanizeEnabled()
+            // OPT-IN (BCDP_HUMANIZE=1): walk the pointer instead of teleporting it. Built from the SAME
+            // point list, so the gesture is the one the caller asked for with moves added, not replaced.
+            ? buildHumanizedDrag(pts)
+            : `const __pts = ${j(pts)}\nconst __coords=[];for(let __i=0;__i<__pts.length;__i+=2){__coords.push([__pts[__i],__pts[__i+1]])}\nawait page.mouse.drag(__coords)\n`
         return (
           `${useSpace(str(args.space, cfg.activeSpace))}${ensureRealTab()}` +
           action +
