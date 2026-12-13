@@ -78,6 +78,35 @@ describe('capabilitiesFor — projection matrix', () => {
   })
 })
 
+describe('capabilitiesFor — moli projection is layout-dependent (P0 measurements)', () => {
+  it('mock (serve default) has no pixel path: screencast off, EverythingElse real', () => {
+    const caps = capabilitiesFor('moli')
+    expect(caps).toEqual({
+      engine: 'moli',
+      screencast: false, // -32000 "renderer layout is disabled"
+      overlay: true, // DOM.enable → Overlay.enable works
+      bindingCalled: true,
+      imageFormat: 'jpeg',
+      loadEvent: true,
+      downloadEvents: true, // downloadWillBegin/downloadProgress fired
+      browserClose: false, // managed stop = killTree
+    })
+  })
+
+  it('lazy and realtime enable screencast (frames measured)', () => {
+    expect(capabilitiesFor('moli', 'lazy').screencast).toBe(true)
+    expect(capabilitiesFor('moli', 'realtime').screencast).toBe(true)
+    // everything else is layout-independent
+    expect(capabilitiesFor('moli', 'realtime')).toEqual({ ...capabilitiesFor('moli'), screencast: true })
+  })
+
+  it('projects moli from the spawn-env engine id (never from a Browser string)', () => {
+    expect(capabilitiesFromEnvValue('moli').engine).toBe('moli')
+    // Moli reports Chrome/…, so the string path can only ever see chrome:
+    expect(capabilitiesForBrowser('Chrome/156.0.8078.74').engine).toBe('chrome')
+  })
+})
+
 describe('capabilitiesFromEnvValue — spawn-env projection', () => {
   it('projects lightpanda only for the exact engine id; everything else is full', () => {
     expect(capabilitiesFromEnvValue('lightpanda').imageFormat).toBe('png')

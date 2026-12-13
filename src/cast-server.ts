@@ -57,7 +57,7 @@ interface ConnectionTrust {
 // behaves exactly as it did before R1).
 let attachWsUrl: string | null = null
 /** Engine of the attached endpoint, published next to it. */
-let attachEngine: 'chrome' | 'lightpanda' | 'tabbit' | 'obscura' | 'unknown' | null = null
+let attachEngine: 'chrome' | 'lightpanda' | 'tabbit' | 'obscura' | 'moli' | 'unknown' | null = null
 /** Logger captured in initCastServer so module-level helpers can report. */
 let castLogger: { info?: (message: string) => void; warn?: (message: string) => void } | undefined
 /**
@@ -86,7 +86,7 @@ export function getCliPollStatus(): { running: boolean; lastFrameAgeMs: number |
  * The engine rides along so a spawned worker gets its capability projection
  * via env (`BCDP_CDP_ENGINE`) instead of re-deriving it.
  */
-export function setAttachEndpoint(wsUrl: string | null, engine: 'chrome' | 'lightpanda' | 'tabbit' | 'obscura' | 'unknown' | null = null): boolean {
+export function setAttachEndpoint(wsUrl: string | null, engine: 'chrome' | 'lightpanda' | 'tabbit' | 'obscura' | 'moli' | 'unknown' | null = null): boolean {
   const next = wsUrl && wsUrl !== '' ? wsUrl : null
   const nextEngine = next === null ? null : engine
   if (next === attachWsUrl && nextEngine === attachEngine) return false
@@ -101,7 +101,7 @@ export function getAttachEndpoint(): string | null {
 }
 
 /** The engine of the attached endpoint (null = none attached). */
-export function getAttachEngine(): 'chrome' | 'lightpanda' | 'tabbit' | 'obscura' | 'unknown' | null {
+export function getAttachEngine(): 'chrome' | 'lightpanda' | 'tabbit' | 'obscura' | 'moli' | 'unknown' | null {
   return attachEngine
 }
 

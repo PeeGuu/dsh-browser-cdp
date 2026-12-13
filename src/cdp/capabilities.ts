@@ -85,8 +85,15 @@ const FULL: BackendCapabilities = {
  * (docs/plans/2026-10-04-lightpanda-backend-analysis.md §7) projection;
  * `tabbit` → CLI-protocol limitations (no download events, no overlay pick,
  * no raw CDP screencast through the plugin's usual path).
+ *
+ * `moli` is the one engine whose projection depends on a second axis: its
+ * layout mode (P0 measurements, findings §4). `mock` (the serve default) has
+ * no renderer layout at all, so screenshot / screencast / coordinate input
+ * answer `-32000`; `lazy` and `realtime` do real layout and all three work.
+ * The optional `moliLayout` defaults to `'mock'` — the conservative side, and
+ * the mode a serve with no layout flag actually runs in.
  */
-export function capabilitiesFor(engine: EngineId): BackendCapabilities {
+export function capabilitiesFor(engine: EngineId, moliLayout: MoliLayout = 'mock'): BackendCapabilities {
   if (engine === 'lightpanda') {
     return {
       engine: 'lightpanda',
@@ -118,6 +125,19 @@ export function capabilitiesFor(engine: EngineId): BackendCapabilities {
       browserClose: false,    // Browser.* rejected
     }
   }
+  if (engine === 'moli') {
+    const pixels = moliLayout !== 'mock'
+    return {
+      engine: 'moli',
+      screencast: pixels, // mock: -32000 "renderer layout is disabled"; lazy/realtime: frames arrive
+      overlay: true, // Overlay.enable works once DOM.enable ran (measured)
+      bindingCalled: true, // Runtime.addBinding accepted (measured)
+      imageFormat: 'jpeg', // png and jpeg both accepted with layout on; jpeg is the CDP default
+      loadEvent: true, // real DOM: load navigation completes normally
+      downloadEvents: true, // Page.downloadWillBegin + downloadProgress fired and the file landed
+      browserClose: false, // managed serve: killTree is the stop path (same as obscura)
+    }
+  }
   return { ...FULL, engine }
 }
 
@@ -143,5 +163,6 @@ export function capabilitiesFromEnvValue(value: string | undefined): BackendCapa
   const v = (value ?? '').trim()
   if (v === 'lightpanda') return capabilitiesFor('lightpanda')
   if (v === 'tabbit') return capabilitiesFor('tabbit')
+  if (v === 'moli') return capabilitiesFor('moli')
   return capabilitiesFor('unknown')
 }
