@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createEndpointResolver, envCandidate, instanceKey, isLoopbackHost, type EndpointIO } from '../src/worker/endpoint-authority.ts'
+import { buildSsrHumanProbe } from '../src/worker/human-check.ts'
 
 /**
  * #20 — endpoint authority unit tests. Everything the resolver touches
@@ -205,7 +206,10 @@ describe('cast worker endpoint-authority contract (#20)', () => {
 
   it('foreground pick uses visibility chain locally, first-page remotely (#12 keeps its semantics)', () => {
     expect(workerSource).toMatch(/await pickForegroundId\(pages\.slice\(0, 30\), visibilityOf\)/)
-    expect(workerSource).toMatch(/visibilityState=document\.visibilityState/)
+    // The probe moved to worker/human-check.ts (ONE table set for the panel and the tool layer), so
+    // this pins the worker's probe through its generator: the field must still be read.
+    expect(buildSsrHumanProbe()).toMatch(/visibilityState = document\.visibilityState/)
+    expect(workerSource).toMatch(/const HUMAN_PROBE_JS = buildSsrHumanProbe\(\)/)
   })
 
   it('spaces rows carry the cached visibility without dropping the old fields', () => {

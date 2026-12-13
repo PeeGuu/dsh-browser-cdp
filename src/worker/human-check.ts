@@ -150,6 +150,21 @@ function finishSignals(signals: string[], snapshot: PageSnapshot): string[] {
   return signals
 }
 
+/**
+ * Does this humanCheck answer mean a person must act? The ONE reading of the verdict, shared by the
+ * page-info result and the tool layer, so "detected" and "needsHuman" can never disagree.
+ *
+ * WHY PAGE INFO REPORTS IT AT ALL (and why it does not pause anything): the panel already showed the
+ * wall, but the model only sees it if the tool result says so, and `detected` next to a `kind` reads as
+ * optional trivia. `needsHuman` names the consequence: the page will not go further without a person.
+ * It is a REPORT -- no gate, no pause, no handoff. The call succeeds and the agent keeps working; the
+ * model decides whether to ask the user.
+ */
+export function needsHumanFrom(humanCheck: unknown): boolean {
+  if (humanCheck === null || typeof humanCheck !== 'object') return false
+  return (humanCheck as { detected?: unknown }).detected === true
+}
+
 /** The minimal DOM surface `snapshotDom` reads. A fake object with these three methods is enough. */
 export interface DomLike {
   querySelector(selector: string): { outerHTML?: string; textContent?: string } | null

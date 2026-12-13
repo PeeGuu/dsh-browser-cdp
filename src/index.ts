@@ -47,6 +47,7 @@ import { registerEgoBrowserGateway } from './gateway.ts'
 import { registerBcdpCommand, type BcdpCommandDeps } from './tui-command.ts'
 import { EGO_HELP_INDEX } from './help.ts'
 import { HUMAN_CHECK_PROBE } from './captcha.ts'
+import { pageInfoScript } from './worker/page-info.ts'
 import { Config as ConfigSchema, resolveConfig, judgeSettingsOf, EGO_CLI_BLOCKED, CHROME_BLOCKED, filterArgs, DEFAULT_SPACE, AUTO_SPACE_SENTINEL } from './config.ts'
 import { installSettingsAuto, registerSettingsBridge } from './settings.ts'
 import { judgeConfigured, tierOfTool, tierOpen, toolAllowed, unknownTieredTools, type TierPolicy } from './toolTiers.ts'
@@ -6055,16 +6056,16 @@ function registerActionTools(ctx: EgoContext, cfg: EgoRuntimeConfig, reg: (tool:
     t({
       name: 'bcdp_page_info',
       description:
-        'Return the current page info: url, title, viewport size (w, h), scroll offsets (sx, sy) and device metrics (pw, ph). `page.dialog` = a dialog still open in the SAME call (never a standalone one); `page.lastDialog` = the one this call settled. Also reports `humanCheck` — whether a CAPTCHA / human-verification challenge is detected on the page (so the agent can alert the user to complete it).',
+        'Return the current page info: url, title, viewport size (w, h), scroll offsets (sx, sy) and device metrics (pw, ph). `page.dialog` = a dialog still open in the SAME call (never a standalone one); `page.lastDialog` = the one this call settled. Also reports `humanCheck` (detected / kind / signals) and `needsHuman` — true when a person must clear a CAPTCHA or verification wall before the page will go further. `needsHuman` is a REPORT, not a pause: the call still succeeds and nothing is blocked, so ask the user to complete it (or use bcdp_wait_for_human).',
       parameters: {
         space: spaceParam,
       },
       buildScript: (args) =>
-        `${useSpace(str(args.space, cfg.activeSpace))}${ensureRealTab()}` +
-        `const pginfo = await page.info()\n` +
-        `let __hc = null\n` +
-        `try { __hc = await page.evaluate(${j(HUMAN_CHECK_PROBE)}).catch(() => null); } catch { __hc = null }\n` +
-        `console.log('${SENTINEL}' + JSON.stringify({ ok: true, page: pginfo, humanCheck: __hc }))\n`,
+        pageInfoScript(
+          `${useSpace(str(args.space, cfg.activeSpace))}${ensureRealTab()}`,
+          SENTINEL,
+          j(HUMAN_CHECK_PROBE),
+        ),
     }),
   )
   reg(
