@@ -1,3 +1,11 @@
+## 1.30.0-compat.2 (2026-12-13)
+
+**compat 特别版跟进：嵌套 engines、客户端构建号与 CHANGELOG 对齐。**
+
+- 嵌套 dsh.engines.dsh 抬到 <0.4.0-0（原为无上界的 >=0.1.0-rc.2），src/client/build.ts 的 CLIENT_BUILD 与 dsh-plugin.json#version 同步。
+- React peer 判据复核：唯一命中 tabbit-cli-link.ts:803 是注释里的 CSS 属性（假阳），判 WIDEN。
+- 验证：version-guard --check 对 package.json / dsh-plugin.json / CLIENT_BUILD 三处一致判 OK。
+
 ## Unreleased
 
 **适配 DSH 0.3：注册面按宿主三路分派（A `when` / B `AgentToolRegistry` / C 实例级），`engines.dsh` 上界收到 `<0.4.0-0`（0.4 未验证，不虚报可用）。**
