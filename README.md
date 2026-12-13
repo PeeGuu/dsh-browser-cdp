@@ -170,6 +170,7 @@ dshx list                                                # 应显示：[on] dsh-
 | **本机 Tabbit CLI** | 由本机 `tabbit-cli` 驱动它本机的 Tabbit 浏览器（`tabbit-cli nodejs` 执行 Playwright 片段）——**不走插件的裸 CDP 通道** | **仅限本机，全局至多一条** |
 | **Lightpanda** | 插件托管启动的无头文本渲染引擎（详见下节），对插件而言是一个普通 CDP 端点 | 全局至多一条 |
 | **obscura** | 插件托管启动的无头 **CDP** 引擎（渲染 JS，可用度接近 Chrome），走自己的常驻连接（`exec` 通道）——**不注入端点**（详见下节与 `docs/obscura.md`） | 全局至多一条 |
+| **Moli** | 插件托管启动的无头引擎（Rust/rusty_v8，CDP 面接近 Chrome）；**一个 serve 进程 = 一个浏览器上下文**，所以注入端点走 ego 路径；`layout` 决定有没有像素能力（详见下节与 `docs/moli.md`） | 全局至多一条 |
 
 **为什么需要第二种**：注入用的 `EGO_LINUX_CDP_URL` 是**内置运行时（Linux 线）**的私有契约，macOS 上用 `ego lite` app 附带的那个原生 `ego-browser` **根本不读它**。所以在只有"CDP 端点"这一种类型时，macOS 用户无法用上自己那个已登录的 ego——只能连远端端口，或让内置运行时另起一个 stock Chromium。本机 CLI 类型补的就是这条路。Tabbit 行则是同类需求的另一条：**只有 `tabbit-cli` 能驱 Tabbit 自己的任务生命周期**（CLI 不对外开调试端口），所以插件不做裸 CDP 而是拼 Playwright 片段下发（详见下节「Tabbit 后端」）。
 
@@ -253,7 +254,19 @@ dshx list                                                # 应显示：[on] dsh-
 
 - **中文截图不再豆腐（1.24.0）**：obscura 自带渲染栈且字体目录默认是空的——同一页 DOM 文本逐字正常，截图却是豆腐块（实测 11,017 B vs 带 `--font-dir` 34,384 B）。插件现在按平台探测系统字体目录并**默认注入** `--font-dir`（`obscuraFontDir: 'auto'`），启动耗时无变化（167 ms → 132/174 ms）；`off` 可关、绝对路径可覆盖、`obscuraArgs` 里自带的 `--font-dir` 优先。前置：macOS/Linux 需装 CJK 字体包，且只对 render-enabled 构建生效。
 
-选择通道（obscura / 无头 / 有头 / ego / tabbit）的**唯一真源**是 [`docs/channel-ladder.md`](docs/channel-ladder.md)：五档 + 五条短路 + `google_browser` 跳无头的实测依据。完整说明（探测顺序 / 能力矩阵 / `obscuraArgs` / 排查）见 [`docs/obscura.md`](docs/obscura.md)。
+## Moli 后端（受管无头引擎，可选通道）
+
+第六类连接通道：Rust + rusty_v8 的无头自动化服务器（实测 1.1.31），CDP 面可用度接近 Chrome。设置面板「添加 Moli（受管）」→ 激活即可；二进制**只探测不代下载**（官方是 `curl | sh`，不替用户跑），探测顺序见 `docs/moli.md`。
+
+三条必须知道的语义：
+
+- **一个 serve 进程 = 一个浏览器上下文**（实测：ws B 能读到 ws A 写的 cookie、attach 同一 target）。所以它和 Lightpanda 同构——**注入端点**走 ego 路径，页面在调用之间保持温暖；不要照搬 obscura 的常驻单连方案。
+- **`layout` 是能力开关**：默认 `mock` 没有布局/渲染，截图、观察窗实时画面、坐标点击**直接报 `-32000`**（不降级）；要像素能力就把行上的 `layout` 改成 `lazy`（按需）或 `realtime`（常开，实验性）。改了 layout 会重启受管 serve。
+- **不支持就显式报错，绝不回退**：不可用的能力返回结构化错误（`BACKEND_UNSUPPORTED`，`retry: never`），不会静默换到 ego/Chrome——迁移时换通道或改 layout，不要重试同一调用。
+
+完整能力表（逐格有实测出处）、`--profile-dir` 语义（不传会落 `%TEMP%`，本机 ACL 下 `os error 5`）与 `moliArgs` 托管参数过滤表见 [`docs/moli.md`](docs/moli.md)。
+
+选择通道（moli / obscura / 无头 / 有头 / ego / tabbit）的**唯一真源**是 [`docs/channel-ladder.md`](docs/channel-ladder.md)：五档 + 五条短路 + `google_browser` 跳无头的实测依据。完整说明（探测顺序 / 能力矩阵 / `obscuraArgs` / 排查）见 [`docs/obscura.md`](docs/obscura.md)。
 
 ## 工具清单（35 个，前缀 `bcdp_`，完整索引见 `bcdp_help`）
 

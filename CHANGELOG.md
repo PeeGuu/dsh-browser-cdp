@@ -17,6 +17,25 @@
 
 ## Unreleased
 
+**第六类通道 Moli（受管无头引擎，路线 A：注入端点）+ `cdp` 线接 chrome-headless-shell。**
+
+### Moli（`kind: 'moli'`）
+
+- P0 六项实测先把路线定死：**同一个 `moli serve` 进程内所有 ws 共享同一浏览器上下文**（B 连接读到 A 写的 cookie、attach 同一 target、读到同一文档），所以 Moli 与 Lightpanda 同构——`injectsEndpoint: true` + `channel.egoRuntime: true`，不实现自有 `exec` 通道（`src/moli/session.ts` 与 `src/moli/tools/` 因此不作废即不需要）。
+- 受管单例：`moli serve --host 127.0.0.1 --port <分配> --profile-dir <受管目录>`，复用/拉起/停止由 `launchMoliServe` 负责；`--profile-dir` 强制（不传会落 `%TEMP%`，本机 ACL 下 `os error 5`）；**复用条件是 layout 相等**，改 layout 会重启 serve。
+- `MOLI_BLOCKED_ARGS` 拦截托管参数（`--host`/`--port`/`-p`/`-P`/`--profile-dir`/`--cookie-jar`/`--screencast-interval-ms`/layout 系 flag）。
+- **只探测不代下载**：`discoverMoliBinary` 走 显式 → PATH → 平台安装目录 → `''`，探测不到就是 `binary-not-found`；官方 `curl | sh` 安装脚本不由插件执行。
+- **layout 是能力开关**：`mock`（默认）下截图/实时画面/坐标点击返回 `-32000`，`capabilitiesFor('moli').screencast` 因此按 layout 取值；错误码映射进 `src/errors.ts`（`BACKEND_UNSUPPORTED` + 专用 hint「把 moliLayout 改成 lazy/realtime」，`retry: never`）。
+- 面板 10 语 meta 描述、连接行（含 layout 选择）、`bcdp_help topic=moli`、`bcdp_doctor` 的 moli 身份段（版本/pid/端口/profile/layout）全部接入；完整说明见 `docs/moli.md`。
+
+### chrome-headless-shell（不新增 kind）
+
+- `discoverChromeBinary` 候选链尾加 headless-shell（永远排最后，桌面 Chrome 优先）；`buildLaunchArgs` 对它是**一个 headless flag 都不传**；`engineOf('HeadlessChrome/…')` 归入 `chrome`，面板不再显示 `unknown`。
+
+### 验证
+
+- 新增 `tests/moli-launcher.test.ts`（18）、`tests/moli-runtime.test.ts`（5）与 runtime/frame-source/obscura-runtime/失败契约的同步断言。
+
 **适配 DSH 0.3：注册面按宿主三路分派（A `when` / B `AgentToolRegistry` / C 实例级），`engines.dsh` 上界收到 `<0.4.0-0`（0.4 未验证，不虚报可用）。**
 
 ### 为什么
