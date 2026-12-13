@@ -289,12 +289,7 @@ export function discoverChromeBinary(
   env: Record<string, string | undefined> = process.env,
 ): string {
   if (explicit !== '') return exists(explicit) ? explicit : ''
-  const candidates = platform === 'win32'
-    ? [...windowsEnvChromeCandidates(env), ...WIN32_FALLBACK_CANDIDATES]
-    : platform === 'darwin'
-      ? darwinChromeCandidates(env)
-      : posixChromeCandidates(env)
-  for (const candidate of candidates) {
+  for (const candidate of chromeCandidatesFor(platform, env)) {
     if (exists(candidate)) return candidate
   }
   return ''

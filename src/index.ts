@@ -34,7 +34,7 @@ import { existsSync, readdirSync, readFileSync, appendFileSync, mkdirSync, write
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { darwinChromeCandidates as launcherDarwinChromeCandidates, posixChromeCandidates as launcherPosixChromeCandidates, windowsEnvChromeCandidates } from './cdp/launcher.ts'
+import { chromeCandidatesFor } from './cdp/launcher.ts'
 import { importLoginCookies, resolveEgoStateDir } from './login-import.ts'
 import { TOOL_ACTION_LABELS, initCastServer, markEgoToolCall, getLastEgoActivity, onEgoActivity, setAttachEndpoint, recycleWorker, getCliPollStatus, getAttachEndpoint, broadcastCliFrames, broadcastCliSpaces, getCliTrackAll, pushFocus, panelWatcherCount, getWatchCounters } from './cast-server.ts'
 import { CliFramePoller, buildFrameScript, FRAME_SENTINEL } from './cast/cli-frame-poller.ts'
@@ -663,8 +663,9 @@ const AUTO_ADAPT_OFF = /^(0|false|no)$/i.test(
 /** Windows registry-free probe of the usual install dirs (no subprocess). */
 function windowsChromeCandidates(): string[] {
   // Delegate to the launcher's canonical env-driven list (issue #19): the
-  // doctor and the launcher must agree on what "installed" means.
-  return windowsEnvChromeCandidates(process.env)
+  // doctor and the launcher must agree on what "installed" means. That list
+  // now ends with chrome-headless-shell, so the doctor shows it too.
+  return chromeCandidatesFor('win32', process.env)
 }
 /**
  * macOS registry-free probe of the usual `.app` bundles (no subprocess).
@@ -676,7 +677,7 @@ function windowsChromeCandidates(): string[] {
  * README documents.
  */
 function darwinChromeCandidates(): string[] {
-  return launcherDarwinChromeCandidates(process.env)
+  return chromeCandidatesFor('darwin', process.env)
 }
 /** Find a usable Chrome binary by scanning PATH + common fixed locations. */
 export function findChromeBinary(): string | undefined {
@@ -737,7 +738,7 @@ export function findChromeBinary(): string | undefined {
   }
   // POSIX: absolute + PATH walk — the launcher's canonical expansion
   // (issue #19 family: the doctor and the launcher probe the same list).
-  for (const p of launcherPosixChromeCandidates(process.env)) {
+  for (const p of chromeCandidatesFor(process.platform, process.env)) {
     try {
       if (existsSync(p)) {
         return p
