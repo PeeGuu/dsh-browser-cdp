@@ -15,7 +15,7 @@ describe('obscura runtime capability flags', () => {
   it('is registered exactly once', () => {
     const kinds = allRuntimes().map((runtime) => runtime.kind)
     expect(kinds.filter((kind) => kind === 'obscura')).toHaveLength(1)
-    expect(kinds).toHaveLength(5)
+    expect(kinds).toHaveLength(6)
     expect(runtimeOf('obscura')).toBe(obscuraRuntime)
   })
 

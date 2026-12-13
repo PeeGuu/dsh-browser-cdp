@@ -88,6 +88,7 @@ import {
   type EffectiveLink,
   EGO_CLI_KIND,
   LP_KIND,
+  MOLI_KIND,
   TABBIT_CLI_KIND,
   probeEndpoint,
 } from './cdp-targets.ts'
@@ -140,7 +141,7 @@ import { buildRound, serializeLaya } from './jev/pipe.ts'
 import { chaptersOf } from './jev/frame.ts'
 import type { IntentSpec } from './jev/prompt.ts'
 import type { Frame } from './jev/frame.ts'
-import type { EgoContext, HeadlessMode, JudgeSettings, RawConfig, ResolvedConfig, SubprocessService, ToolExec, WebServerLike, BrowserLink, CdpMode, LightpandaLink, LocalBrowserPower, LocalLaunchPolicy } from './types.ts'
+import type { EgoContext, HeadlessMode, JudgeSettings, RawConfig, ResolvedConfig, SubprocessService, ToolExec, WebServerLike, BrowserLink, CdpMode, LightpandaLink, LocalBrowserPower, LocalLaunchPolicy, MoliLink } from './types.ts'
 import { notStartedMessage, shouldLaunchOnCall, shouldLaunchOnMount } from './local-launch.ts'
 
 export const name = 'dsh-browser-cdp'
@@ -1910,6 +1911,10 @@ interface EgoRuntimeConfig {
   readonly obscuraArgs: string
   /** Obscura backend — font-dir knob for the managed serve ('auto' = system dirs → CJK fixed). */
   readonly obscuraFontDir: string
+  /** Moli backend — extra `moli serve` args for managed `moli` rows. */
+  readonly moliArgs: string
+  /** Moli backend — layout mode of the managed serve (`mock` = no pixel path). */
+  readonly moliLayout: ResolvedConfig['moliLayout']
   // ── 阶段 10: JEV/Laya judge (design-jev-pipeline.md) ────────────────────
   //
   // Listed field-by-field rather than as one `JudgeSettings` object, for a
@@ -3582,6 +3587,8 @@ export function apply(ctx: EgoContext, config: RawConfig = {}): void {
     get lightpandaArgs() { return resolveConfig(bridge.source() as RawConfig).lightpandaArgs },
     get obscuraArgs() { return resolveConfig(bridge.source() as RawConfig).obscuraArgs },
     get obscuraFontDir() { return resolveConfig(bridge.source() as RawConfig).obscuraFontDir },
+    get moliArgs() { return resolveConfig(bridge.source() as RawConfig).moliArgs },
+    get moliLayout() { return resolveConfig(bridge.source() as RawConfig).moliLayout },
     get allowProbeColdStart() { return resolveConfig(bridge.source() as RawConfig).allowProbeColdStart },
     get cliFramePollEnabled() { return resolveConfig(bridge.source() as RawConfig).cliFramePollEnabled },
     // ── 阶段 10: JEV/Laya judge ─────────────────────────────────────────
@@ -4569,6 +4576,8 @@ bridge.onChange(() => { /* volatile reads happen inside whenFor/gatePolicy */ })
           obscuraArgs: resolved.obscuraArgs,
           // Obscura backend — font dirs for the managed serve (CJK tofu fix).
           obscuraFontDir: resolved.obscuraFontDir,
+          // Moli backend — managed-serve extra args for `moli` rows.
+          moliArgs: resolved.moliArgs,
           // R7 — the local ego CLI link probes through the host subprocess
           // service, and gets our bundled harness only when it opts in.
           cliIo: createSubprocessCliIo(ctx.subprocess),

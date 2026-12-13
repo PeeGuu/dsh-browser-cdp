@@ -12,7 +12,7 @@ import { createAttachCache, emptyAttachState } from '../src/cdp-targets.ts'
 describe('backend runtime registry', () => {
   it('covers every link kind exactly once', () => {
     const kinds = allRuntimes().map((runtime) => runtime.kind)
-    expect(kinds).toEqual(['cdp', 'ego-cli', 'lightpanda', 'tabbit-cli', 'obscura'])
+    expect(kinds).toEqual(['cdp', 'ego-cli', 'lightpanda', 'tabbit-cli', 'obscura', 'moli'])
     expect(new Set(kinds).size).toBe(kinds.length)
   })
 
@@ -42,6 +42,12 @@ describe('backend runtime registry', () => {
     expect(byKind.get('obscura')).toMatchObject({ localOnly: true, ownsUserBrowser: false, injectsEndpoint: false, usesCdpWorker: true })
     expect(byKind.get('obscura')?.channel).toMatchObject({ egoRuntime: false, tabbitInventory: false, frames: 'cdp-worker' })
     expect(typeof byKind.get('obscura')?.exec).toBe('function')
+    // moli is the FIRST managed serve that DOES hand over its wsUrl (route A,
+    // findings §2.1: one serve = one browser context, so injection is safe and
+    // is what keeps a warm page between tool calls).
+    expect(byKind.get('moli')).toMatchObject({ localOnly: true, ownsUserBrowser: false, injectsEndpoint: true, usesCdpWorker: true })
+    expect(byKind.get('moli')?.channel).toMatchObject({ egoRuntime: true, tabbitInventory: false, frames: 'cdp-worker' })
+    expect(byKind.get('moli')?.exec).toBeUndefined()
     // Exactly one kind feeds frames from a CDP worker per CLI poller family, so
     // `isCliCaptureChannel` stays a real discriminator.
     expect(allRuntimes().filter((runtime) => !runtime.usesCdpWorker).map((runtime) => runtime.kind)).toEqual(['ego-cli', 'tabbit-cli'])

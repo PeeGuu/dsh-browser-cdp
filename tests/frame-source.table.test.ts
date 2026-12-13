@@ -17,6 +17,10 @@ const EXPECTED = [
   // obscura: a real CDP endpoint (screencast exists, activity-driven) but it
   // drives its own exec channel, so it never spawns the ego runtime.
   { kind: 'obscura', frames: 'cdp-worker', worker: true, inventory: false, egoRuntime: false, panelActions: false },
+  // moli: the opposite call from obscura on the SAME managed-serve shape. One
+  // serve = one browser context (findings §2.1), so it hands its wsUrl to the
+  // ego runtime and produces frames through the CDP worker.
+  { kind: 'moli', frames: 'cdp-worker', worker: true, inventory: false, egoRuntime: true, panelActions: false },
 ] as const
 
 describe('frame source table', () => {
