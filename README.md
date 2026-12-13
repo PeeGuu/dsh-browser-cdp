@@ -401,3 +401,24 @@ wait / space / escape 三族已按 `op` 合并，旧工具名**移除**（不保
 - 面板关闭、sidebar Tab 隐藏或组件卸载后，1.5 秒宽限结束即停止画面生产。仅把 DSH 窗口切到后台不会停止串流，避免回前台时反复重建 WGC/FFmpeg；异常关闭由 120 秒 worker lease 超时兜底。
 
 ### 画面后端
+
+## 对标：与桌面半 `dsh-windows-parallel-mcp` 的关系（The sibling project）
+
+浏览器和桌面是两个包、两套失败模式、两个权限面。它们只在三处相交，且每一处都写成了文件：
+
+- **手操租约**：谁在操作、租到什么时候、CLI 通道只提示不阻断 —— 契约在桌面包的
+  `docs/handoff-contract.md`，浏览器侧实现在 `src/cast/handoff*`。人持有页面时，agent 调用直接拿
+  `USER_CONTROLLING`，**不排队**。
+- **审计词汇**：两侧各写各的 JSONL（浏览器 `panel-audit.log`、桌面 `%LOCALAPPDATA%\wpm\audit.log`），
+  字段名一致、内容一致地不记录用户输入。
+- **跨层护栏**：任一侧在 1.2 秒内动过同一块屏，另一侧的**写**动作被拒（`cross_layer_conflict`），
+  各自读对方的审计日志尾行；规则两边同一份实现、同一组测试。
+
+催生这些结论的对照材料在桌面仓的 `docs/capability-matrix.md`（31×19 能力矩阵）、
+`docs/gap-register.md`（21 项缺口 + P0..P3 路线）与它们的中文版。"点选结果"与桌面侧 `wpm_preview`
+的字段对照表在 `docs/pick-contract.md`（本仓）与 `docs/handoff-contract.md` §7（桌面仓）。
+
+The browser half and the desktop half are separate packages with separate failure modes and permission
+surfaces. They meet in exactly three places — the hand-operation lease, the audit vocabulary, and a
+cross-layer fence that refuses a write when the other half acted within 1.2 seconds — and each of those
+is a document plus a test, not a convention.

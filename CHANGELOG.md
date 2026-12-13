@@ -1,3 +1,26 @@
+## 未发布（Unreleased）
+
+**跨层护栏**：桌面半在 1.2 秒内动过同一块屏时，本仓的写动作被拒（错误码 `CROSS_LAYER_CONFLICT`，
+`retry=reobserve`、`actionSent:false`），反之亦然。两侧各读对方的审计日志尾行；时间戳缺失/不可读/来自未来
+都不算冲突（`src/support/cross-layer.ts`，`tests/cross-layer.test.ts` 17 臂）。
+
+**桌面支持通道**：`src/support/desktop-support.ts` —— 白名单 17 个动作 + 响度上限，越档/白名单外一律拒；
+wpm-mcp 缺失 → `support_unavailable`。原生对话框三例（文件选择器 / 证书 / 权限气泡）走
+`bcdp_space op=dialog`，trigger → find → act → prove（`src/support/dialog-*.ts`）。
+
+**只读 MCP 入口**：`bin/bcdp-readonly-mcp.mjs`（stdio 行 JSON-RPC）只暴露 3 个只读工具
+（`bcdp_audit_tail` / `bcdp_panel_stats` / `bcdp_version`），供另一层读取本仓状态。
+
+**点选结果带契约引用**：pick 结果新增 `schemaRef: "bcdp-pick-result/1"`，字段表与桌面侧 `wpm_preview`
+的对照表在 `docs/pick-contract.md`（含与桌面仓 §7 的对齐测试）。
+
+**可选手操轨迹**（G-17）：`BCDP_HUMANIZE=1` 时 `bcdp_drag` 在给定坐标间插值行走；默认关、无工具参数，
+文档明说**不承诺通过**任何 bot 检测（`src/cast/trajectory.ts`、`docs/humanize.md`）。
+
+**The same entries in English:** cross-layer fence (`CROSS_LAYER_CONFLICT`), the whitelisted desktop-support
+channel with a loudness ceiling, the read-only MCP stdio entry, `schemaRef` on every pick result with a
+field-by-field parity table, and the opt-in humanised drag (`BCDP_HUMANIZE=1`, not promised to pass anything).
+
 ## 1.30.0-compat.3 (2026-12-14)
 
 **重打 1.30.0-compat.3：compat.2 把开区间收成了有界区间，与仓库自己的契约冲突。**
