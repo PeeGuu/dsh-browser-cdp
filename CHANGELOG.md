@@ -1,3 +1,12 @@
+## 1.30.0-compat.3 (2026-12-14)
+
+**重打 1.30.0-compat.3：compat.2 把开区间收成了有界区间，与仓库自己的契约冲突。**
+
+- package.json：engines.dsh 与嵌套 dsh.engines.dsh 恢复为开区间 >=0.1.0-rc.2（compat.2 曾写成 >=0.1.0-rc.2 <0.4.0-0）。
+- 理由：tests/host-range.test.ts 明确记录本仓用开区间 —— 上界 <0.3.0-0 会让 0.3.0-alpha.1 的 host-farm 直接判 incompatible，而 0.3 的注册面已按三路分派适配；0.3 的 client 半边未实测，故标记 experimental 而不是拒载。
+- react peer 恢复 ^18.2.0：tests/manifest.test.ts 的不变式是「react peer 不随宿主线 bump 而变」，compat.2 误把它一起放宽。
+- 验证：npm test 退 0（179 files / 2107 tests passed）；tests/host-range.test.ts 与 tests/manifest.test.ts 13 例全过。
+
 ## 1.30.0-compat.2 (2026-12-13)
 
 **compat 特别版跟进：嵌套 engines、客户端构建号与 CHANGELOG 对齐。**
