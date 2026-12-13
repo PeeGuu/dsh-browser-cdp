@@ -47,6 +47,8 @@ import { registerEgoBrowserGateway } from './gateway.ts'
 import { registerBcdpCommand, type BcdpCommandDeps } from './tui-command.ts'
 import { EGO_HELP_INDEX } from './help.ts'
 import { HUMAN_CHECK_PROBE } from './captcha.ts'
+import { runDialogScenario, type DialogPage } from './support/dialog-runner.ts'
+import { DesktopSupport } from './support/desktop-support.ts'
 import { pageInfoScript } from './worker/page-info.ts'
 import { handoffAdvisoryNote, handoffEnforced, handoffGate, panelLease } from './cast/handoff.ts'
 import type { HandoffLease } from './cast/handoff-lease.ts'
@@ -5582,12 +5584,12 @@ function registerActionTools(ctx: EgoContext, cfg: EgoRuntimeConfig, reg: (tool:
     t({
       name: 'bcdp_space',
       description:
-        "Task space: op=open (or reuse) | close | list | handoff | takeover | window. Omitting `space` targets THIS session's own space (dsh-agent-<sessionId8>), so concurrent sessions never share a browsing context — the default, no setup. Pass `space: 'default'` only to deliberately reuse ONE shared slot; never create numbered spaces like #4/#5. The profile (logins) persists across restarts unless isolateSpaces is on; if a page needs login, ask the user to log in. handoff yields control to the human (stop driving until they hand back); takeover resumes agent control. op=window with headed:true|false switches the managed browser between a visible window and headless at runtime: it restarts the browser and reopens the space's URL, losing unsaved form input and console state.",
+        "Task space: op=open (or reuse) | close | list | handoff | takeover | window. Omitting `space` targets THIS session's own space (dsh-agent-<sessionId8>), so concurrent sessions never share a browsing context. Pass `space: 'default'` only to deliberately reuse ONE shared slot; never create numbered spaces like #4/#5. The profile persists across restarts unless isolateSpaces is on; if a page needs login, ask the user. handoff yields control to the human (stop driving until they hand back); takeover resumes agent control. op=window headed:true|false restarts the managed browser as visible or headless and reopens the space's URL, losing unsaved input and console state.",
       parameters: {
         op: {
           type: 'string',
           required: true,
-          description: '"open" | "close" | "list" | "handoff" | "takeover" | "window".',
+          description: '"open" | "close" | "list" | "handoff" | "takeover" | "window" | "dialog".',
         },
         headed: {
           type: 'boolean',
@@ -5601,10 +5603,39 @@ function registerActionTools(ctx: EgoContext, cfg: EgoRuntimeConfig, reg: (tool:
           type: 'boolean',
           description: 'op=close: keep the live page open (default false: close it).',
         },
+        scenario: { type: 'string', description: 'op=dialog: file-picker | client-certificate | permission-bubble.' },
+        value: { type: 'string', description: 'op=dialog: the file path to paste into the picker.' },
         space: spaceParam,
       },
       hostExecute: async (args, exec) => {
-        if (str(args.op, '').trim() !== 'window') return undefined
+        const op = str(args.op, '').trim()
+        if (op === 'dialog') {
+          // A NATIVE DIALOG IS ANSWERED THROUGH THE SUPPORT CHANNEL, not through the page: the window
+          // belongs to the browser process, so CDP cannot press it. The scenario runs trigger → find →
+          // act → prove (support/dialog-runner.ts); this branch only supplies the two real ports and
+          // makes the sidecar's lifetime the call's, so no child outlives the answer.
+          const scenario = str(args.scenario, '').trim()
+          const support = new DesktopSupport({ caller: 'bcdp_dialog', origin: 'bcdp_space', reason: scenario })
+          const page: DialogPage = {
+            evaluate: async (expr: string) => {
+              const body =
+                'const __bcdpDialogValue = await page.evaluate(' + JSON.stringify(expr) + ');\n' +
+                'console.log(JSON.stringify(__bcdpDialogValue));'
+              const r = await runEgoScript(ctx.subprocess, body, exec, cfg, 20_000)
+              if (!r.ok) throw new Error(r.error ?? 'the page evaluation failed')
+              return r.value
+            },
+          }
+          try {
+            const out = await runDialogScenario(scenario, page, support, {
+              value: str(args.value, '') || undefined,
+            })
+            return { op: 'dialog', ...out }
+          } finally {
+            support.close()
+          }
+        }
+        if (op !== 'window') return undefined
         const headed = args.headed
         if (typeof headed !== 'boolean') {
           return {
