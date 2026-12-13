@@ -7204,12 +7204,33 @@ function registerHelpAndDoctor(ctx: EgoContext, cfg: EgoRuntimeConfig, reg: (too
         // ── R7: connection kinds, the local CLI, and the conflict guard ────
         const kindCount = (kind: string): number => cfg.links.filter((link) => link.kind === kind).length
         const dropped = cfg.droppedEgoCli
-        lines.push(`links: ${cfg.links.length} (cdp ${kindCount('cdp')}, ego-cli ${kindCount(EGO_CLI_KIND)}, lightpanda ${kindCount(LP_KIND)})${dropped > 0 ? ` — ${dropped} extra ego-cli row(s) dropped (local-only singleton)` : ''}`)
+        lines.push(`links: ${cfg.links.length} (cdp ${kindCount('cdp')}, ego-cli ${kindCount(EGO_CLI_KIND)}, lightpanda ${kindCount(LP_KIND)}, obscura ${kindCount('obscura')}, moli ${kindCount(MOLI_KIND)})${dropped > 0 ? ` — ${dropped} extra ego-cli row(s) dropped (local-only singleton)` : ''}`)
         // Lightpanda backend — managed-serve row status + the quick-trial vs
         // headed-backstop positioning, in the doctor where confusion gets solved.
         if (kindCount(LP_KIND) > 0) {
           const lpRow = cfg.links.find((link) => link.kind === LP_KIND) as LightpandaLink | undefined
           lines.push(`lightpanda row: servePath=${lpRow?.servePath === undefined || lpRow.servePath === '' ? '(auto: PATH —~/.local/bin; win32 via WSL2)' : lpRow.servePath} — headless quick-trial engine; headed kinds (CDP / local Chrome / ego CLI) are the manual-fallback backstop`)
+        }
+        // Moli backend — task_57: the row's identity in ONE place. "Which serve
+        // is this?" was previously answerable only by reading launcher.json:
+        // version, pid/port, and the profile dir the serve persists cookies in
+        // all shard across the row, the record and the binary.
+        if (kindCount(MOLI_KIND) > 0) {
+          const moliRow = cfg.links.find((link) => link.kind === MOLI_KIND) as MoliLink | undefined
+          const { discoverMoliBinary, moliBinaryVersion, localBrowserRecord } = await import('./cdp/launcher.ts')
+          const bin = discoverMoliBinary(moliRow?.servePath ?? '', process.platform, existsSync)
+          const version = bin === '' ? '' : moliBinaryVersion(bin)
+          lines.push(
+            `moli row: servePath=${moliRow?.servePath === undefined || moliRow.servePath === '' ? `(auto: ${bin === '' ? 'not found — install moli yourself, the plugin never downloads it' : bin})` : moliRow.servePath} · layout=${moliRow?.layout ?? 'mock'}${moliRow?.layout === 'mock' || moliRow?.layout === undefined ? ' (no screenshot / screencast / coordinate input)' : ''}`,
+          )
+          if (bin !== '') lines.push(`moli binary: ${bin} — version ${version === '' ? '(did not answer --version)' : version}`)
+          const record = localBrowserRecord()
+          if (record !== null && record.engine === 'moli') {
+            const alive = record.pid > 0 && await (async () => { try { process.kill(record.pid, 0); return true } catch (x) { return (x as NodeJS.ErrnoException)?.code === 'EPERM' } })()
+            lines.push(`moli serve: pid=${record.pid} alive=${alive} port=${record.port} profile=${record.storageDir ?? '(unrecorded)'} layout=${record.layout ?? 'mock'} endpoint=${record.endpoint}`)
+          } else {
+            lines.push('moli serve: (no managed record — nothing launched by this plugin yet)')
+          }
         }
         // Resolve the CLI for real (no process is spawned for resolution) so the
         // doctor reports what a call would actually launch, not what was probed.
