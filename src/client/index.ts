@@ -2197,7 +2197,9 @@ h('button', { type: 'button', disabled: !writable || isFull(links) || hasCliLink
 				const captchaEl = panel.querySelector('#dsh-ego-captcha')
 				const handoffEl = panel.querySelector('#dsh-ego-handoff')
 				const handoffTxtEl = panel.querySelector('#dsh-ego-handoff-txt')
-				const handoffBtnEl = panel.querySelector('#dsh-ego-handoff-btn')
+				// Typed as the real element: `hidden` / `title` / `onclick` do not exist
+				// on bare Element (tsconfig.client.json has no DOM-lib fuzzy fallback).
+				const handoffBtnEl = panel.querySelector<HTMLButtonElement>('#dsh-ego-handoff-btn')
 				const supportEl = panel.querySelector('#dsh-ego-support')
 				const supportTxtEl = panel.querySelector('#dsh-ego-support-txt')
 				const captchaKindEl = panel.querySelector('#dsh-ego-captcha-kind')
@@ -5130,13 +5132,13 @@ clearTimeout((panel as any)._dshHideT)
 		// 回包本身就是新快照，所以这就是权威值，不是猜测。
 		LivePreviewController.prototype.requestHandoff = function (op: any) {
 			var self = this
-			return postJson(HANDOFF_ROUTE, { op: op }).then(function (payload: any) {
+			return postJson(HANDOFF_ROUTE, { op: op }).then(function (payload: any): any {
 				if (self.disposed) return null
 				if (payload && payload.lease) self._setHandoff(payload.lease, true)
 				return payload
-			}).catch(function () { return null })
+			}).catch(function (): any { return null })
 		}
-		LivePreviewController.prototype._setHandoff = function (lease: any, force: any) {
+		LivePreviewController.prototype._setHandoff = function (lease: any, force: any): void {
 			var self = this
 			// 同一个租约重复入库会让 React 每 5s 重渲染一次横幅（倒计时也会跳），
 			// 所以只在「人是不是在驱动 / 剩余秒数」变化时才写 store。
