@@ -22,8 +22,16 @@
 /** Who holds the page. `none` only exists before anything happened (or after an explicit release). */
 export type LeaseOwner = 'none' | 'agent' | 'human'
 
-/** The refusal a tool call gets while a person holds the page. */
-export const HANDOFF_ACTIVE = 'handoff_active' as const
+/**
+ * The failure code a tool call gets while a person holds the page.
+ *
+ * DELIBERATELY THE EXISTING `USER_CONTROLLING`, not a second word for the same condition: `src/errors.ts`
+ * already classifies this state, gives it `retry: 'never'` and points the model at `bcdp_space
+ * op=takeover`. A parallel `handoff_active` code would have been normalised straight back to this one
+ * (the classifier keys on the word "handoff"), so the wire would have carried two names for one state --
+ * exactly the drift the human-check extraction removed elsewhere.
+ */
+export const HANDOFF_ACTIVE = 'USER_CONTROLLING' as const
 
 /** Default hold: ten minutes. Long enough for a login + 2FA, short enough that a forgotten panel
  *  returns control before lunch. */

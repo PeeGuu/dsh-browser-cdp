@@ -48,6 +48,7 @@ import { registerBcdpCommand, type BcdpCommandDeps } from './tui-command.ts'
 import { EGO_HELP_INDEX } from './help.ts'
 import { HUMAN_CHECK_PROBE } from './captcha.ts'
 import { pageInfoScript } from './worker/page-info.ts'
+import { handoffGate, panelLease } from './cast/handoff.ts'
 import { Config as ConfigSchema, resolveConfig, judgeSettingsOf, EGO_CLI_BLOCKED, CHROME_BLOCKED, filterArgs, DEFAULT_SPACE, AUTO_SPACE_SENTINEL } from './config.ts'
 import { installSettingsAuto, registerSettingsBridge } from './settings.ts'
 import { judgeConfigured, tierOfTool, tierOpen, toolAllowed, unknownTieredTools, type TierPolicy } from './toolTiers.ts'
@@ -3249,6 +3250,12 @@ function defineEgoTool(ctx: EgoContext, cfg: EgoRuntimeConfig, opts: EgoToolOpti
         // guard means only the first call per session opens the Tab.
         cfg.spaceTracker.setCurrentSession(callingSessionId(exec), resolveEffectiveLink(cfg.links, cfg.activeTargetId)?.link.id ?? ''); markEgoToolCall(callingSessionId(exec), opts.name)
           pendingViewport = cfg
+        // Handoff lease: while a PERSON holds the page, refuse here — in memory, before any launch or
+        // page work — so the model is answered in microseconds instead of queueing behind a human who
+        // may be mid-sentence in a form. bcdp_space owns takeover/release and bcdp_status is read-only,
+        // so both stay callable (a refused "release" would be a trap).
+        const handoff = handoffGate(opts.name)
+        if (handoff !== null) return { ok: false, code: handoff.code, retry: handoff.retry, handoffActive: true, retryInMs: handoff.retryInMs, text: handoff.text }
         // Capability gate: a tool whose dependency face the attached engine
         // cannot satisfy fails HERE — structured and immediate — instead of
         // hanging inside the runtime until a timeout.
@@ -5611,6 +5618,15 @@ function registerActionTools(ctx: EgoContext, cfg: EgoRuntimeConfig, reg: (tool:
             send(`{ ok: true, op: 'takeover', name: ${j(name)}, page: __info }`)
         }
         return send(`{ ok: false, reason: ${j('bcdp_space: op must be one of open|close|list|handoff|takeover')} }`)
+      },
+      // The tool-side verbs move the SAME lease the panel writes, so "the agent handed off" and "a
+      // person took over at the panel" can never disagree about who owns the page. Only successful
+      // calls count: a failed handoff must not leave the agent locked out.
+      afterExecute: (args, result) => {
+        if (!result || (result as Record<string, unknown>).ok !== true) return
+        const op = str(args.op, '').trim()
+        if (op === 'handoff') panelLease.acquire('human')
+        else if (op === 'takeover') panelLease.release()
       },
     }),
   )

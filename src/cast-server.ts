@@ -30,6 +30,7 @@ import { CLIENT_BUILD } from './client/build.ts'
 import type { CliFramePoller, CliFramePollerStatus } from './cast/cli-frame-poller.ts'
 import type { PanelActionRunner } from './cast/panel-actions.ts'
 import { inputAuditSite, PANEL_ACTIONS, recordPanelAction, refusalReason, routeAuditSite, withAudit } from './cast/panel-audit-wire.ts'
+import { panelHandoff } from './cast/handoff.ts'
 
 const WORKER_BIN = fileURLToPath(new URL('../bin/cdp-cast-worker.mjs', import.meta.url))
 
@@ -136,6 +137,8 @@ export const EGO_MARKS_ROUTE = '/api/bcdp/marks'
 export const EGO_PICK_ROUTE = '/api/bcdp/pick'
 export const EGO_LOGIN_IMPORT_ROUTE = '/api/bcdp/login-import'
 export const EGO_INPUT_ROUTE = '/api/bcdp/input'
+/** The panel's ownership switch: takeover / release / status over the shared handoff lease. */
+export const EGO_HANDOFF_ROUTE = '/api/bcdp/handoff'
 export const EGO_WATCH_START_ROUTE = '/api/bcdp/watch/start'
 export const EGO_WATCH_SWITCH_ROUTE = '/api/bcdp/watch/switch'
 export const EGO_WATCH_STOP_ROUTE = '/api/bcdp/watch/stop'
@@ -1320,6 +1323,27 @@ export function initCastServer(
     },
   })
 
+  // POST /api/bcdp/handoff { op: takeover | release | status } — the panel's ownership switch.
+  //
+  // The lease is the reason this route exists: while a person holds the page, the tool layer refuses
+  // page-changing calls with `handoff_active` instead of queueing them. The route answers with the FULL
+  // lease (owner, since, expiresAt, remainingMs, lastHumanAt, lastAgentAt) so the panel banner and a
+  // debugging human read the same numbers the gate used.
+  const disposeHandoff = server.register({
+    kind: 'exact',
+    path: EGO_HANDOFF_ROUTE,
+    handler: async (reqRaw: unknown, resRaw: unknown) => {
+      const req = reqRaw as IncomingMessage
+      const res = resRaw as ServerResponse
+      const body = req.method === 'POST'
+        ? await readJsonBody(req).catch(() => ({}) as Record<string, unknown>)
+        : ({} as Record<string, unknown>)
+      const op = typeof body.op === 'string' ? body.op.trim() : ''
+      const out = panelHandoff(op, body)
+      return sendJson(res, out.status, out.payload)
+    },
+  })
+
   // POST /api/bcdp/capture — one frame of ONE tab (panel: 刷新页面 / tab click).
   // Worker channels: activating the tab is what makes the screencast produce a
   // frame for it, so switch there and report `deferred`. CLI channels: the host
@@ -1852,6 +1876,7 @@ export function initCastServer(
     try { disposeStream() } catch { /* ignore */ }
     try { disposeCliFrame() } catch { /* ignore */ }
     try { disposeInput() } catch { /* ignore */ }
+    try { disposeHandoff() } catch { /* ignore */ }
     try { disposeClose() } catch { /* ignore */ }
     try { disposeMarks() } catch { /* ignore */ }
     try { disposePick() } catch { /* ignore */ }
