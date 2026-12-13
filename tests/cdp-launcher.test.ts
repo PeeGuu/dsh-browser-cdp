@@ -35,6 +35,33 @@ describe('launcher binary discovery', () => {
   })
 })
 
+/**
+ * chrome-headless-shell is NOT a new engine: it is Chrome's window-less kernel,
+ * so it joins the discovery chain as a last-resort candidate. Two things must
+ * hold: a machine that only has it still works, and a machine with a desktop
+ * browser keeps picking the desktop browser.
+ */
+describe('chrome-headless-shell discovery', () => {
+  const existsFor = (present: readonly string[]) => (p: string) => present.includes(p)
+  const winEnv = { LOCALAPPDATA: 'C:\\Users\\u\\AppData\\Local' }
+  const shellOnWin = 'C:\\Users\\u\\AppData\\Local\\chrome-headless-shell\\chrome-headless-shell.exe'
+
+  it('finds the LOCALAPPDATA install when nothing else is present', () => {
+    expect(discoverChromeBinary('', 'win32', existsFor([shellOnWin]), winEnv)).toBe(shellOnWin)
+  })
+
+  it('never outranks a desktop Chrome that is installed', () => {
+    const env = { ProgramFiles: 'C:\\Program Files', LOCALAPPDATA: 'C:\\Users\\u\\AppData\\Local' }
+    const chrome = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
+    expect(discoverChromeBinary('', 'win32', existsFor([chrome, shellOnWin]), env)).toBe(chrome)
+  })
+
+  it('is discoverable through PATH on POSIX', () => {
+    const onPath = '/usr/local/bin/chrome-headless-shell'
+    expect(discoverChromeBinary('', 'linux', existsFor([onPath]), { PATH: '/usr/local/bin' })).toBe(onPath)
+  })
+})
+
 /** Issue #19 family, second pass — darwin/posix canonical lists live in the launcher. */
 describe('launcher doctor-shared darwin/posix lists', () => {
   const existsFor = (present: readonly string[]) => (p: string) => present.includes(p)
@@ -78,6 +105,27 @@ describe('launcher args assembly', () => {
   it('honours localHeadless with the modern flag', () => {
     const args = buildLaunchArgs({ userDataDir: 'p', port: 1, headless: true })
     expect(args).toContain('--headless=new')
+  })
+
+  it('drops --headless=new for chrome-headless-shell (headless by construction)', () => {
+    const args = buildLaunchArgs({ userDataDir: 'p', port: 9333, headless: true, headlessShell: true })
+    expect(args).not.toContain('--headless=new')
+    expect(args.join(' ')).not.toContain('--headless')
+    expect(args).toContain('--remote-debugging-port=9333')
+    expect(args).toContain('--user-data-dir=p')
+  })
+
+  it('keeps the pre-headless-shell argv byte-for-byte when headlessShell is absent', () => {
+    // Regression red line: adding the flag must not reorder or reshape the
+    // existing Chrome/Edge argv.
+    expect(buildLaunchArgs({ userDataDir: 'C:/profile', port: 9333, headless: true })).toEqual([
+      '--remote-debugging-port=9333',
+      '--user-data-dir=C:/profile',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--remote-allow-origins=*',
+      '--headless=new',
+    ])
   })
 })
 
@@ -123,8 +171,18 @@ describe('launcher lifecycle', () => {
     expect(f.state['C:/fake/launcher.json']).toContain('"pid": 4242')
   })
 
-  it('reuses a live recorded instance instead of spawning again (T2.13)', async () => {
-    const f = fakeIo({ port: 9444, pid: 4242 })
+  it('omits --headless=new when the managed binary is chrome-headless-shell', async () => {
+    // Wiring assertion: discovery finding the shell is not enough — the launch
+    // path must also stop passing the flag the shell does not define.
+    const shell = 'C:/x/chrome-headless-shell.exe'
+    const f = fakeIo({ port: 9444, pid: 4242, bin: shell })
+    const out = await launchLocalBrowser({ chromePath: shell, localHeadless: true, statePath: 'C:/fake/launcher.json' }, f.io)
+    expect(out.ok).toBe(true)
+    expect(f.spawned[0]!.args).not.toContain('--headless=new')
+    expect(f.spawned[0]!.args).toContain('--remote-debugging-port=9444')
+  })
+
+  it('reuses a live recorded instance instead of spawning again (T2.13)', async () => {    const f = fakeIo({ port: 9444, pid: 4242 })
     const first = await launchLocalBrowser({ chromePath: 'C:/x/chrome.exe', statePath: 'C:/fake/launcher.json' }, f.io)
     expect(first.ok).toBe(true)
     const second = await launchLocalBrowser({ chromePath: 'C:/x/chrome.exe', statePath: 'C:/fake/launcher.json' }, f.io)

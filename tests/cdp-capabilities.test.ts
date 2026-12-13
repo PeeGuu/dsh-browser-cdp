@@ -23,6 +23,13 @@ describe('engineOf — /json/version Browser field prefixes', () => {
     expect(engineOf('Microsoft Edge 153.0.0.0')).toBe('chrome')
   })
 
+  it('classifies chrome-headless-shell as chrome, not unknown', () => {
+    // The official headless shell reports `HeadlessChrome/<ver>`; it is the
+    // same engine (same CDP surface), only without a window.
+    expect(engineOf('HeadlessChrome/153.0.0.0')).toBe('chrome')
+    expect(capabilitiesForBrowser('HeadlessChrome/153.0.0.0')).toEqual(capabilitiesFor('chrome'))
+  })
+
   it('returns unknown for empty, non-string, forged, and foreign values', () => {
     expect(engineOf('')).toBe('unknown')
     expect(engineOf('   ')).toBe('unknown')

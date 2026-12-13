@@ -15,18 +15,31 @@
  * ever downgrades.
  */
 
-export type EngineId = 'chrome' | 'lightpanda' | 'tabbit' | 'obscura' | 'unknown'
+import type { MoliLayout } from '../types.ts'
+
+export type EngineId = 'chrome' | 'lightpanda' | 'tabbit' | 'obscura' | 'moli' | 'unknown'
 
 /**
  * Recognize the engine from `/json/version`'s `Browser` field
  * (`"Lightpanda/0.4.1"`, `"Chrome/153.0.0.0"`, `"Edg/153.0.0.0"`, …).
  * Empty or unrecognized → `'unknown'` (never guesses).
+ *
+ * `chrome-headless-shell` (Chrome 官方的无 UI 真内核) is not a separate engine:
+ * it reports `HeadlessChrome/<ver>` and speaks the same CDP surface, so it
+ * belongs to the `chrome` family. Without this branch the panel shows
+ * `unknown`; the FULL capability fallback keeps it working, but an
+ * engine-directed narrowing added later would silently miss it.
+ *
+ * **Moli cannot be recognized here** (P0 Q2): its `/json/version` says
+ * `Chrome/156.0.8078.74` and only adds a side field `Moli-Version`. The moli
+ * engine id is therefore derived from the link kind, never from this string.
  */
 export function engineOf(browserField: string): EngineId {
   const value = typeof browserField === 'string' ? browserField.trim() : ''
   if (value === '') return 'unknown'
   if (value.startsWith('Lightpanda/')) return 'lightpanda'
   if (value.startsWith('Chrome/') || value.startsWith('Chromium')) return 'chrome'
+  if (value.startsWith('HeadlessChrome/')) return 'chrome'
   if (value.startsWith('Edg/') || value.startsWith('Microsoft Edge ')) return 'chrome'
   return 'unknown'
 }

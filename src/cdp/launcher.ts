@@ -202,6 +202,85 @@ export function posixChromeCandidates(env: Record<string, string | undefined> = 
   return out
 }
 
+/**
+ * `chrome-headless-shell` 的二进制名。它**不是**另一种引擎：是 Chrome 官方的
+ * 无 UI 真内核（与桌面 Chrome 同源、同一套 CDP），所以不新增 `kind`，只是
+ * 发现链多一批候选。单独成表是为了让候选顺序保持「主浏览器优先」——装了桌面
+ * Chrome 的用户不该被判成 headless-shell。
+ *
+ * 安装位置（`puppeteer browsers install chrome-headless-shell` 或官方 zip 解压）：
+ *   - Windows: `%LOCALAPPDATA%\chrome-headless-shell\chrome-headless-shell.exe`
+ *   - POSIX/macOS: PATH 上的 `chrome-headless-shell`（无固定安装根，故走 PATH）
+ */
+export const HEADLESS_SHELL_NAMES: readonly string[] = [
+  'chrome-headless-shell',
+  'chrome-headless-shell.exe',
+  'headless_shell',
+  'headless_shell.exe',
+]
+
+/** True when `bin` is a chrome-headless-shell executable (by basename). */
+export function isHeadlessShellBinary(bin: string): boolean {
+  const name = bin.split(/[\\/]/).pop() ?? ''
+  return HEADLESS_SHELL_NAMES.some((known) => known.toLowerCase() === name.toLowerCase())
+}
+
+/**
+ * The headless-shell part of the discovery chain, in two forms:
+ *   - Windows: `<LOCALAPPDATA>\chrome-headless-shell\<exe>`
+ *   - every platform: each PATH dir joined with each name
+ *
+ * Only executable-shaped names are expanded (`*.exe` on Windows, the bare names
+ * elsewhere); a PATH probe cannot resolve name → `.exe` by itself, and the
+ * readiness gate is the real check anyway.
+ */
+export function headlessShellCandidates(
+  platform: string,
+  env: Record<string, string | undefined> = process.env,
+): string[] {
+  const win = platform === 'win32'
+  const isExeName = (name: string) => (win ? /\.exe$/i.test(name) : !/\.exe$/i.test(name))
+  const out: string[] = []
+  if (win) {
+    const local = (env.LOCALAPPDATA ?? '').replace(/\\+$/, '')
+    if (local !== '') {
+      for (const name of HEADLESS_SHELL_NAMES) {
+        if (isExeName(name)) out.push(`${local}\\chrome-headless-shell\\${name}`)
+      }
+    }
+  }
+  const dirs = (env.PATH ?? '')
+    .split(win ? ';' : ':')
+    .map((dir) => dir.replace(/^"|"$/g, '').replace(win ? /\\+$/ : /\/+$/, ''))
+    .filter(Boolean)
+  for (const name of HEADLESS_SHELL_NAMES) {
+    if (!isExeName(name)) continue
+    for (const dir of dirs) out.push(win ? `${dir}\\${name}` : `${dir}/${name}`)
+  }
+  return out
+}
+
+/**
+ * The one canonical ordered candidate list per platform, consumed by BOTH the
+ * launcher's `discoverChromeBinary` and the doctor's `findChromeBinary`, so
+ * "installed" means the same thing to both (issue #19 discipline).
+ *
+ * Order contract: desktop Chrome/Chromium/Edge/Brave first, headless-shell
+ * LAST. A machine that has both must keep using the browser the user actually
+ * browses with; headless-shell is the fallback, never the winner.
+ */
+export function chromeCandidatesFor(
+  platform: string,
+  env: Record<string, string | undefined> = process.env,
+): string[] {
+  const base = platform === 'win32'
+    ? [...windowsEnvChromeCandidates(env), ...WIN32_FALLBACK_CANDIDATES]
+    : platform === 'darwin'
+      ? darwinChromeCandidates(env)
+      : posixChromeCandidates(env)
+  return [...base, ...headlessShellCandidates(platform, env)]
+}
+
 export function discoverChromeBinary(
   explicit: string,
   platform: string,
@@ -258,6 +337,15 @@ export function buildLaunchArgs(options: {
    * `--proxy-server` 是**进程级**参数，运行时改不了 —— 换代理必须换进程（见实例池）。
    */
   proxy?: string
+  /**
+   * 目标二进制是 `chrome-headless-shell`（天然无头）。该二进制不认
+   * `--headless=new` 的语义（传了要么被忽略、要么在参数校验里报错），因此
+   * 真·headless-shell 时一个 headless flag 都不传，只留
+   * `--remote-debugging-port` 与 profile 参数。
+   *
+   * 默认 `false` —— 现有 Chrome/Edge 路径的 argv 逐字不变。
+   */
+  headlessShell?: boolean
 }): string[] {
   const proxy = (options.proxy ?? '').trim()
   const userArgs = (options.chromeArgs ?? '')
@@ -293,14 +381,14 @@ export function buildLaunchArgs(options: {
     // argv stays exactly what they wrote; otherwise prepend before headless.
     ...(wantsNoSandbox && !userHasNoSandbox ? ['--no-sandbox'] : []),
     ...(proxy !== '' ? [`--proxy-server=${proxy}`, `--proxy-bypass-list=${PROXY_BYPASS_LIST}`] : []),
-    ...(options.headless ? ['--headless=new'] : []),
+    ...(options.headless && options.headlessShell !== true ? ['--headless=new'] : []),
     ...dedupedUserArgs,
   ]
 }
 
 // ── Lightpanda serve engine (managed, per-OS) ───────────────────────────────
 
-export type LaunchEngine = 'chrome' | 'lightpanda' | 'obscura'
+export type LaunchEngine = 'chrome' | 'lightpanda' | 'obscura' | 'moli'
 
 /** Flags the user must never smuggle into a managed `lightpanda serve`. */
 const LP_BLOCKED_ARGS = ['--host', '--port', '--address']
@@ -646,6 +734,9 @@ export async function launchLocalBrowser(
       userDataDir,
       port,
       headless: options.localHeadless === true,
+      // A headless-shell binary is headless by construction; `--headless=new`
+      // would be a flag it does not define (see `buildLaunchArgs`).
+      headlessShell: isHeadlessShellBinary(bin),
       chromeArgs: options.chromeArgs,
       // Issue #22 M-A: Chromium refuses to start as root without --no-sandbox
       // ("Running as root without --no-sandbox is not supported"). win32 has no
