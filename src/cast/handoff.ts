@@ -22,9 +22,46 @@ export const panelLease: HandoffLease = createHandoffLease()
  */
 export const HANDOFF_EXEMPT_TOOLS: ReadonlySet<string> = new Set(['bcdp_space', 'bcdp_status', 'bcdp_help'])
 
-/** The refusal the tool layer returns, or null when this call may proceed. */
-export function handoffGate(toolName: string, lease: HandoffLease = panelLease): { ok: false; code: typeof HANDOFF_ACTIVE; retry: 'never'; handoffActive: true; text: string; retryInMs: number } | null {
+/**
+ * Channels where the lease may actually REFUSE a tool call.
+ *
+ * Enforcement is only honest where a person can really drive the page: the CDP panel injects clicks and
+ * keys, so a human lease there means "hands off". On the CLI channels (`ego-cli`, `tabbit-cli`) and the
+ * headless engines the panel is a viewer — nobody can act through it, so refusing would only stall the
+ * agent behind a person who has no way to take over. Those channels get the advisory note instead
+ * (task_35). The rule is by CAPABILITY, not by name: adding a channel that can inject input means adding
+ * it here, which is exactly the decision worth reviewing.
+ */
+export const HANDOFF_ENFORCED_KINDS: ReadonlySet<string> = new Set(['cdp'])
+
+/** Does this link kind let a person act through the panel? Unknown kinds answer `false` (advisory). */
+export function handoffEnforced(linkKind: string | null | undefined): boolean {
+  const kind = typeof linkKind === 'string' ? linkKind.trim().toLowerCase() : ''
+  return HANDOFF_ENFORCED_KINDS.has(kind)
+}
+
+/**
+ * The note an advisory channel appends to its result: it says the same thing the refusal would, minus
+ * the refusal. The call already ran, so the wording must not imply it was held back.
+ */
+export function handoffAdvisoryNote(toolName: string, linkKind: string | null | undefined, lease: HandoffLease = panelLease): string | null {
   if (HANDOFF_EXEMPT_TOOLS.has(toolName)) return null
+  const state = lease.status()
+  if (!state.handoffActive) return null
+  const channel = typeof linkKind === 'string' && linkKind.trim() !== '' ? linkKind.trim() : 'this engine'
+  return (
+    `handoff_advisory: a person holds the page lease (${Math.ceil(state.remainingMs / 1000)}s left) but ${channel} ` +
+    'cannot take input from the panel, so this call was NOT blocked. It ran normally; the note exists so you ' +
+    'know a human may be looking at the same page. Nothing was queued and nothing will be replayed.'
+  )
+}
+
+/** The refusal the tool layer returns, or null when this call may proceed. */
+export function handoffGate(toolName: string, lease: HandoffLease = panelLease, opts: { enforce?: boolean } = {}): { ok: false; code: typeof HANDOFF_ACTIVE; retry: 'never'; handoffActive: true; text: string; retryInMs: number } | null {
+  if (HANDOFF_EXEMPT_TOOLS.has(toolName)) return null
+  // `enforce: false` = the caller already decided this channel cannot honour a human takeover
+  // (`handoffEnforced`); it appends `handoffAdvisoryNote` instead of answering here.
+  if (opts.enforce === false) return null
   const state = lease.status()
   if (!state.handoffActive) return null
   return {

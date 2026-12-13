@@ -48,7 +48,8 @@ import { registerBcdpCommand, type BcdpCommandDeps } from './tui-command.ts'
 import { EGO_HELP_INDEX } from './help.ts'
 import { HUMAN_CHECK_PROBE } from './captcha.ts'
 import { pageInfoScript } from './worker/page-info.ts'
-import { handoffGate, panelLease } from './cast/handoff.ts'
+import { handoffAdvisoryNote, handoffEnforced, handoffGate, panelLease } from './cast/handoff.ts'
+import type { HandoffLease } from './cast/handoff-lease.ts'
 import { Config as ConfigSchema, resolveConfig, judgeSettingsOf, EGO_CLI_BLOCKED, CHROME_BLOCKED, filterArgs, DEFAULT_SPACE, AUTO_SPACE_SENTINEL } from './config.ts'
 import { installSettingsAuto, registerSettingsBridge } from './settings.ts'
 import { judgeConfigured, tierOfTool, tierOpen, toolAllowed, unknownTieredTools, type TierPolicy } from './toolTiers.ts'
@@ -2398,6 +2399,27 @@ const TOOL_RAW_STDOUT_MAX = 4000
  * raw stdout plus a note naming the reason. Structured tools always emit a
  * sentinel payload and never take this branch.
  */
+/**
+ * Every bcdp_* result says who held the page when it ran (task_36).
+ *
+ * ADDITIVE ONLY: the payload's own keys are never renamed, dropped or reordered -- two new keys ride on
+ * top. `owner` is the lease owner at call time (`agent` | `human` | `none`), `lastHumanAt` the last moment
+ * a person held it (0 = never since this process started). A non-object payload is returned untouched:
+ * wrapping a string would change a shape callers already parse, and inventing fields there would be a lie
+ * about a result that has no place to put them.
+ */
+function withHandoffFields(note: string | null, value: unknown, lease: HandoffLease = panelLease): unknown {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return value
+  const state = lease.status()
+  const out: Record<string, unknown> = {
+    ...(value as Record<string, unknown>),
+    owner: state.owner,
+    lastHumanAt: state.lastHumanAt ?? 0,
+  }
+  if (note !== null) out.handoffNote = note
+  return out
+}
+
 function toolPayload(result: WarmupResult): unknown {
   if (result.value !== undefined) return result.value
   return {
@@ -2498,6 +2520,12 @@ const commonOutputSchema = {
     // whole tool surface to 3 tools, not just this field).
     delta: { type: 'object', additionalProperties: true },
     deltaMissing: { type: 'string' },
+    // Ownership face (task_35/36): who held the page when this call ran. Declared for the same
+    // reason as the fields above — a business field the schema does not name is rejected by the
+    // host, which would turn a note into a failed call.
+    owner: { type: 'string' },
+    lastHumanAt: { type: 'integer' },
+    handoffNote: { type: 'string' },
   },
 }
 
@@ -3254,8 +3282,17 @@ function defineEgoTool(ctx: EgoContext, cfg: EgoRuntimeConfig, opts: EgoToolOpti
         // page work — so the model is answered in microseconds instead of queueing behind a human who
         // may be mid-sentence in a form. bcdp_space owns takeover/release and bcdp_status is read-only,
         // so both stay callable (a refused "release" would be a trap).
-        const handoff = handoffGate(opts.name)
+        // Which channel owns this call decides whether the lease may refuse it AT ALL (task_35). Only
+        // the CDP channel can honour a human takeover (the panel injects real clicks/keys there); on
+        // ego-cli / tabbit-cli / headless the panel is a viewer, so refusing would stall the agent
+        // behind a person who has no way to act. Those channels get a result note instead.
+        // No link list = no routing decision, which is the default CDP path (drivable) -- so the
+        // fallback is `cdp`, not "unknown". An EXPLICIT CLI/headless kind is what downgrades the lease
+        // to advisory; silence must not silently disable enforcement.
+        const handoffKind = resolveEffectiveLink(cfg.links, cfg.activeTargetId)?.link.kind ?? 'cdp'
+        const handoff = handoffGate(opts.name, panelLease, { enforce: handoffEnforced(handoffKind) })
         if (handoff !== null) return { ok: false, code: handoff.code, retry: handoff.retry, handoffActive: true, retryInMs: handoff.retryInMs, text: handoff.text }
+        const handoffNote = handoffEnforced(handoffKind) ? null : handoffAdvisoryNote(opts.name, handoffKind)
         // Capability gate: a tool whose dependency face the attached engine
         // cannot satisfy fails HERE — structured and immediate — instead of
         // hanging inside the runtime until a timeout.
@@ -3268,7 +3305,9 @@ function defineEgoTool(ctx: EgoContext, cfg: EgoRuntimeConfig, opts: EgoToolOpti
         // the tool result; undefined falls through to the runtime script.
         if (typeof opts.hostExecute === 'function') {
           const handled = await opts.hostExecute(args, exec)
-          if (handled !== undefined) return handled
+          // Host-side answers are results too: the ownership fields must not depend on which
+          // branch produced the payload (this one used to return bare).
+          if (handled !== undefined) return withHandoffFields(handoffNote, handled)
         }
         // R2 — a human step may promote the instance to a visible window before
         // the blocking script runs (auto + autoHeadedOnHuman only).
@@ -3298,7 +3337,7 @@ function defineEgoTool(ctx: EgoContext, cfg: EgoRuntimeConfig, opts: EgoToolOpti
             const tabResult = await ownerRuntime.exec({ tool: opts.name, args, task: tabName })
             // A non-null result means the channel answered; null would be a host
             // wiring bug, and leaking to ego would drive someone else's browser.
-            return tabResult ?? { ok: false, text: `the activated backend owns this channel but tool "${opts.name}" dispatch failed unexpectedly. Not falling back to ego.` }
+            return withHandoffFields(handoffNote, tabResult ?? { ok: false, text: `the activated backend owns this channel but tool "${opts.name}" dispatch failed unexpectedly. Not falling back to ego.` })
           }
         }
         // Stale-space recovery (browser restart wiped the space table) is
@@ -3323,7 +3362,7 @@ function defineEgoTool(ctx: EgoContext, cfg: EgoRuntimeConfig, opts: EgoToolOpti
         // panel follows without waiting for a click or the next spaces poll.
         noteToolFocus(result.value, callingSessionId(exec))
         // Value is JSON.parse output of our own payload — fits the tool JSON contract.
-        return toolPayload(result)
+        return withHandoffFields(handoffNote, toolPayload(result))
       }),
     presentCall: () => ({
       card: 'generic',

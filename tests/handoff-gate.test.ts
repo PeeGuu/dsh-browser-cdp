@@ -56,7 +56,10 @@ describe('handoffGate', () => {
     for (const name of HANDOFF_EXEMPT_TOOLS) expect(handoffGate(name, lease)).toBeNull()
     const refused = handoffGate('bcdp_click', lease)
     expect(refused?.code).toBe(HANDOFF_ACTIVE)
-    expect(refused?.retryInMs).toBe(60_000)
+    // 剩余时间是从「此刻」算的，adopt 与断言之间会过去 1ms —— 断言区间而不是精确值，
+    // 否则这条用例会在负载高的机器上随机变红（实测 59999 vs 60000）。
+    expect(refused?.retryInMs).toBeGreaterThan(59_000)
+    expect(refused?.retryInMs).toBeLessThanOrEqual(60_000)
     expect(refused?.text).toMatch(/handoff_active/) // the human-readable name survives next to the code
     // The text must name the way out, or the model retries forever.
     expect(refused?.text).toMatch(/takeover/)
