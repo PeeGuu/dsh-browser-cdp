@@ -5,9 +5,13 @@ import {
   buildCdpRow,
   buildCliRow,
   buildLpRow,
+  buildMoliRow,
+  buildObscuraRow,
   hasCliLink,
   hasLpLink,
+  hasMoliLink,
   LP_LABEL,
+  MOLI_LABEL,
   isFull,
   isValidEndpoint,
   MAX_LINKS,
@@ -176,5 +180,33 @@ describe("lightpanda rows (managed serve kind)", () => {
     expect(next[0]).toMatchObject({ probeStatus: "ok", probeLatencyMs: 4, probeEngine: "lightpanda", probeAt: 123 });
     const unknown = applyProbe(next, next[0]!.id!, { ok: true, code: "ok", latencyMs: 1 }, 200);
     expect(unknown[0]!.probeEngine).toBe("lightpanda"); // spread-safe: engine survives
+  });
+});
+
+describe("moli rows (managed serve kind)", () => {
+  it("builds a full-field row with layout defaulting to mock", () => {
+    expect(buildMoliRow({ servePath: " C:/moli.exe " })).toMatchObject({
+      kind: "moli", servePath: "C:/moli.exe", layout: "mock", enabled: true,
+    });
+    // Like the other managed rows: an explicit path becomes the label, an empty
+    // one falls back to the singleton label.
+    expect(buildMoliRow({}).label).toBe(MOLI_LABEL);
+    // mock is Moli's own serve default: starting honest beats promising pixels.
+    expect(buildMoliRow({}).layout).toBe("mock");
+    expect(buildMoliRow({ layout: "lazy" }).layout).toBe("lazy");
+    expect(buildMoliRow({ layout: "realtime" }).layout).toBe("realtime");
+    expect(buildMoliRow({ layout: "nonsense" }).layout).toBe("mock");
+  });
+
+  it("enforces the local singleton on add", () => {
+    const first = addRow([], buildMoliRow({}));
+    expect(first.code).toBeUndefined();
+    const second = addRow(first.links, buildMoliRow({ servePath: "x" }));
+    expect(second.code).toBe("moli-already-exists");
+    expect(second.links).toHaveLength(1);
+    expect(hasMoliLink(first.links)).toBe(true);
+    expect(hasMoliLink([cdpRow("a")])).toBe(false);
+    // A moli row does not consume the obscura singleton (and vice versa).
+    expect(addRow(first.links, buildObscuraRow({})).code).toBeUndefined();
   });
 });

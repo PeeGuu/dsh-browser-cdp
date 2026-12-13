@@ -38,7 +38,10 @@ export const TABBIT_CLI_LABEL = 'Tabbit 浏览器'
 
 /** Obscura managed-serve singleton default label — lives in the locale module. */
 export { OBSCURA_LABEL } from './obscura-locale'
+/** Moli managed-serve singleton default label — lives in the locale module. */
+export { MOLI_LABEL } from './moli-locale'
 import { OBSCURA_LABEL as OBSCURA_ROW_LABEL } from './obscura-locale'
+import { MOLI_LABEL as MOLI_ROW_LABEL } from './moli-locale'
 
 /**
  * Loose view of one stored row. Every field is optional because the settings
@@ -55,6 +58,8 @@ export interface FamLinkRow {
 	servePath?: string
 	storageDir?: string
 	stealth?: boolean
+	/** Moli layout: 'mock' (no layout/paint), 'lazy' (on demand), 'realtime'. */
+	layout?: string
 	enabled?: boolean
 	note?: string
 	probeStatus?: 'unknown' | 'ok' | 'error'
@@ -66,7 +71,7 @@ export interface FamLinkRow {
 }
 
 /** Structured rejection codes — mirror the host `upsertLink` vocabulary. */
-export type FamAddErrorCode = 'ego-cli-already-exists' | 'lightpanda-already-exists' | 'tabbit-cli-already-exists' | 'obscura-already-exists' | 'link-limit-reached' | 'unusable-row'
+export type FamAddErrorCode = 'ego-cli-already-exists' | 'lightpanda-already-exists' | 'tabbit-cli-already-exists' | 'obscura-already-exists' | 'moli-already-exists' | 'link-limit-reached' | 'unusable-row'
 
 /** Flat add result: `code` present = rejected (mirror of upsertLink's `{ok,code}`). */
 export interface FamAddResult {
@@ -216,9 +221,41 @@ export function buildObscuraRow(input: { label?: string; servePath?: string; sto
 	}
 }
 
+/**
+ * Full-field moli row (`servePath` / `storageDir` '' = host auto-resolve).
+ * `layout` defaults to mock, which is Moli's own serve default — the row starts
+ * honest (no screenshot/screencast) rather than promising pixels it cannot draw.
+ * A second row anywhere in the array would be dropped on read, so the card must
+ * refuse it (see `addRow`).
+ */
+export function buildMoliRow(input: { label?: string; servePath?: string; storageDir?: string; layout?: string }): FamLinkRow {
+	const servePath = trimmed(input.servePath)
+	const layout = input.layout === 'lazy' || input.layout === 'realtime' ? input.layout : 'mock'
+	return {
+		kind: 'moli',
+		id: newLinkId(),
+		label: trimmed(input.label) || servePath || MOLI_ROW_LABEL,
+		servePath,
+		storageDir: trimmed(input.storageDir),
+		layout,
+		enabled: true,
+		note: '',
+		probeStatus: 'unknown',
+		probeLatencyMs: 0,
+		probeError: '',
+		probeCode: '',
+		probeAt: 0,
+	}
+}
+
 /** Second obscura anywhere in the array would be silently dropped on read. */
 export function hasObscuraLink(links: FamLinkRow[]): boolean {
 	return links.some(function (row) { return row.kind === 'obscura' })
+}
+
+/** Second moli anywhere in the array would be silently dropped on read. */
+export function hasMoliLink(links: FamLinkRow[]): boolean {
+	return links.some(function (row) { return row.kind === 'moli' })
 }
 
 export function isFull(links: FamLinkRow[]): boolean {
@@ -235,6 +272,7 @@ export function addRow(links: FamLinkRow[], row: FamLinkRow): FamAddResult {
 	if (row.kind === 'lightpanda' && hasLpLink(links)) return { links, code: 'lightpanda-already-exists' }
 	if (row.kind === 'tabbit-cli' && hasTabbitLink(links)) return { links, code: 'tabbit-cli-already-exists' }
 	if (row.kind === 'obscura' && hasObscuraLink(links)) return { links, code: 'obscura-already-exists' }
+	if (row.kind === 'moli' && hasMoliLink(links)) return { links, code: 'moli-already-exists' }
 	if (links.length >= MAX_LINKS) return { links, code: 'link-limit-reached' }
 	if (row.kind === 'cdp' && !isValidEndpoint(row.endpoint)) return { links, code: 'unusable-row' }
 	return { links: links.concat([row]) }
