@@ -29,6 +29,7 @@ import { defaultFocusStore, type TargetFocus } from './runtime/focus.ts'
 import { CLIENT_BUILD } from './client/build.ts'
 import type { CliFramePoller, CliFramePollerStatus } from './cast/cli-frame-poller.ts'
 import type { PanelActionRunner } from './cast/panel-actions.ts'
+import { inputAuditSite, PANEL_ACTIONS, recordPanelAction, refusalReason, routeAuditSite, withAudit } from './cast/panel-audit-wire.ts'
 
 const WORKER_BIN = fileURLToPath(new URL('../bin/cdp-cast-worker.mjs', import.meta.url))
 
@@ -1288,18 +1289,34 @@ export function initCastServer(
   // POST /api/bcdp/input — forward a watch-panel pointer/wheel intention to the
   // real agent page. Coordinates are already in browser CSS pixels (the panel
   // maps them). The web shell passes the raw body through to the worker.
+  //
+  // This is the ONE operator mutation that never becomes a tool call, so it is
+  // the one an incident reviewer cannot reconstruct from the tool log. Every
+  // classified input (click / scroll / type) therefore writes one audit line
+  // here, before the answer goes out; a hover is not classified and writes
+  // nothing. A failed write still lets the action through and says
+  // `audit: "unlogged"` in the response.
   const disposeInput = server.register({
     kind: 'exact',
     path: EGO_INPUT_ROUTE,
     handler: async (reqRaw: unknown, resRaw: unknown) => {
       const req = reqRaw as IncomingMessage
       const res = resRaw as ServerResponse
-      const port = await ensureWorker()
-      if (port === null) return sendJson(res, 400, { ok: false, error: 'no live agent browser' })
       const body = await readJsonBody(req).catch(() => ({}) as Record<string, unknown>)
+      const finish = (status: number, payload: unknown, door: 'worker' | 'http' = 'worker') => {
+        const site = inputAuditSite(body, {
+          ok: status < 400,
+          door,
+          reason: status < 400 ? '' : refusalReason(payload),
+        })
+        const outcome = site === null ? 'logged' : recordPanelAction(site)
+        return sendJson(res, status, withAudit(payload, outcome))
+      }
+      const port = await ensureWorker()
+      if (port === null) return finish(400, { ok: false, error: 'no live agent browser' }, 'http')
       const result = await proxyPost(port, '/api/input', body)
-      if (!result) return sendJson(res, 502, { ok: false, error: 'input worker unavailable' })
-      return sendJson(res, result.status, result.body)
+      if (!result) return finish(502, { ok: false, error: 'input worker unavailable' })
+      return finish(result.status, result.body)
     },
   })
 
@@ -1387,7 +1404,18 @@ export function initCastServer(
       const res = resRaw as ServerResponse
       const body = await readJsonBody(req).catch(() => ({}) as Record<string, unknown>)
       const targetId = typeof body.targetId === 'string' ? body.targetId : ''
-      if (!targetId) return sendJson(res, 400, { ok: false, error: 'targetId required' })
+      // The operator closed a tab: one audit line per attempt, whatever the
+      // outcome. 202 (dispatched) counts as an action that happened.
+      const answer = (status: number, payload: unknown) =>
+        sendJson(res, status, withAudit(payload, recordPanelAction({
+          kind: 'tab',
+          action: PANEL_ACTIONS.tabClose,
+          target: targetId,
+          ok: status < 400,
+          door: 'http',
+          reason: status < 400 ? '' : refusalReason(payload),
+        })))
+      if (!targetId) return answer(400, { ok: false, error: 'targetId required' })
       const port = await ensureWorker()
       if (port === null) {
         // CLI channel: the tab is closed through its own runtime, not the worker.
@@ -1406,15 +1434,15 @@ export function initCastServer(
         // removed by the next inventory broadcast if the tab is really gone, and
         // stays put otherwise. 200 is reserved for a verified close.
         if (out.ok && out.reason === 'dispatched') {
-          return sendJson(res, 202, { ok: true, pending: true, targetId })
+          return answer(202, { ok: true, pending: true, targetId })
         }
-        return sendJson(res, out.ok ? 200 : (out.reason === 'close-timeout' ? 504 : 409), out.ok
+        return answer(out.ok ? 200 : (out.reason === 'close-timeout' ? 504 : 409), out.ok
           ? { ok: true, closed: true, targetId }
           : { ok: false, error: 'close failed', reason: out.reason })
       }
       const result = await proxyPost(port, '/api/close', { targetId })
-      if (!result) return sendJson(res, 502, { ok: false, error: 'close worker unavailable' })
-      return sendJson(res, result.status, result.body)
+      if (!result) return answer(502, { ok: false, error: 'close worker unavailable' })
+      return answer(result.status, result.body)
     },
   })
 
@@ -1503,15 +1531,21 @@ export function initCastServer(
       const req = reqRaw as IncomingMessage
       const res = resRaw as ServerResponse
       const body = await readJsonBody(req).catch(() => ({}) as Record<string, unknown>)
+      // Resizing the agent's window is an operator mutation of the same surface
+      // the tools drive, so it is audited like the page actions.
+      const answer = (status: number, payload: unknown) =>
+        sendJson(res, status, withAudit(payload, recordPanelAction(
+          routeAuditSite('window', PANEL_ACTIONS.windowSize, body, { status, payload }),
+        )))
       const port = await ensureWorker()
       if (port === null) {
-        if (panelActions === null) return sendJson(res, 409, { ok: false, error: 'no live agent browser (size-sync needs the CDP worker or the ego-cli route)' })
+        if (panelActions === null) return answer(409, { ok: false, error: 'no live agent browser (size-sync needs the CDP worker or the ego-cli route)' })
         const out = await panelActions.windowSize(body)
-        return sendJson(res, out.ok === true ? 200 : 502, out)
+        return answer(out.ok === true ? 200 : 502, out)
       }
       const result = await proxyPost(port, '/api/window-size', body)
-      if (!result) return sendJson(res, 502, { ok: false, error: 'window-size worker unavailable' })
-      return sendJson(res, result.status, result.body)
+      if (!result) return answer(502, { ok: false, error: 'window-size worker unavailable' })
+      return answer(result.status, result.body)
     },
   })
 
@@ -1544,8 +1578,19 @@ export function initCastServer(
       const req = reqRaw as IncomingMessage
       const res = resRaw as ServerResponse
       const body = await readJsonBody(req).catch(() => ({}) as Record<string, unknown>)
+      // The operator picked a tab: one audit line per attempt, on every branch
+      // below (worker, channel heredoc, host pageAction, refusal).
+      const answer = (status: number, payload: unknown) =>
+        sendJson(res, status, withAudit(payload, recordPanelAction({
+          kind: 'tab',
+          action: PANEL_ACTIONS.tabSwitch,
+          target: typeof body.targetId === 'string' ? body.targetId.trim() : '',
+          ok: status < 400,
+          door: 'http',
+          reason: status < 400 ? '' : refusalReason(payload),
+        })))
       if (typeof body.targetId !== 'string' || body.targetId === '') {
-        return sendJson(res, 400, { ok: false, error: 'targetId required' })
+        return answer(400, { ok: false, error: 'targetId required' })
       }
       const port = await ensureWorker()
       if (port === null) {
@@ -1553,23 +1598,23 @@ export function initCastServer(
           const out = await pageAction({ type: 'switch', ...body })
           if (out.ok === true) {
             broadcastFocus(defaultFocusStore.set(String(body.targetId), 'operator'))
-            return sendJson(res, 200, { ...out, ok: true, action: 'switch' })
+            return answer(200, { ...out, ok: true, action: 'switch' })
           }
           if (out.reason !== 'unsupported-channel') {
-            return sendJson(res, 502, { ok: false, error: 'switch failed', reason: out.reason })
+            return answer(502, { ok: false, error: 'switch failed', reason: out.reason })
           }
         }
-        if (panelActions === null) return sendJson(res, 409, { ok: false, error: 'no live agent browser' })
+        if (panelActions === null) return answer(409, { ok: false, error: 'no live agent browser' })
         const out = await panelActions.switchTab(body)
         if (out.ok === true) broadcastFocus(defaultFocusStore.set(String(body.targetId), 'operator'))
-        return sendJson(res, out.ok === true ? 200 : 502, out)
+        return answer(out.ok === true ? 200 : 502, out)
       }
       const result = await proxyPost(port, '/api/switch-tab', body)
-      if (!result) return sendJson(res, 502, { ok: false, error: 'switch-tab worker unavailable' })
+      if (!result) return answer(502, { ok: false, error: 'switch-tab worker unavailable' })
       // The operator picked this tab: record it once, so the next spaces snapshot
       // highlights it without having to infer anything from ordering.
       if (result.status < 400) broadcastFocus(defaultFocusStore.set(String(body.targetId), 'operator'))
-      return sendJson(res, result.status, result.body)
+      return answer(result.status, result.body)
     },
   })
 
@@ -1604,22 +1649,27 @@ export function initCastServer(
       const req = reqRaw as IncomingMessage
       const res = resRaw as ServerResponse
       const body = await readJsonBody(req).catch(() => ({}) as Record<string, unknown>)
+      // A panel reload / manual URL is a page mutation; audit it with the rest.
+      const answer = (status: number, payload: unknown) =>
+        sendJson(res, status, withAudit(payload, recordPanelAction(
+          routeAuditSite('navigate', PANEL_ACTIONS.navigate, body, { status, payload }),
+        )))
       const port = await ensureWorker()
       if (port === null) {
         if (pageAction !== null) {
           const out = await pageAction({ type: 'navigate', ...body })
-          if (out.ok === true) return sendJson(res, 200, { ...out, ok: true, action: 'navigate' })
+          if (out.ok === true) return answer(200, { ...out, ok: true, action: 'navigate' })
           if (out.reason !== 'unsupported-channel') {
-            return sendJson(res, 502, { ok: false, error: 'navigate failed', reason: out.reason })
+            return answer(502, { ok: false, error: 'navigate failed', reason: out.reason })
           }
         }
-        if (panelActions === null) return sendJson(res, 409, { ok: false, error: 'no live agent browser' })
+        if (panelActions === null) return answer(409, { ok: false, error: 'no live agent browser' })
         const out = await panelActions.navigate(body)
-        return sendJson(res, out.ok === true ? 200 : 502, out)
+        return answer(out.ok === true ? 200 : 502, out)
       }
       const result = await proxyPost(port, '/api/navigate', body)
-      if (!result) return sendJson(res, 502, { ok: false, error: 'navigate worker unavailable' })
-      return sendJson(res, result.status, result.body)
+      if (!result) return answer(502, { ok: false, error: 'navigate worker unavailable' })
+      return answer(result.status, result.body)
     },
   })
 
