@@ -25,7 +25,7 @@ const ALL_TIER_TOOLS = Object.values(TIER_MEMBERS).flat();
 describe("kind table coverage", () => {
   it("keys cover every link kind constant", () => {
     const keys = Object.keys(KIND_TOOL_SUPPORT).sort();
-    expect(keys).toEqual(["cdp", "ego-cli", "lightpanda", "none", "tabbit-cli", "obscura"].sort());
+    expect(keys).toEqual(["cdp", "ego-cli", "lightpanda", "none", "tabbit-cli", "obscura", "moli"].sort());
     // 运行期常量与字面量保持一致（本模块刻意不 import cdp-targets）。
     expect(keys).toContain(EGO_CLI_KIND);
     expect(keys).toContain(TABBIT_CLI_KIND);
@@ -33,8 +33,10 @@ describe("kind table coverage", () => {
     expect(keys).toContain(OBSCURA_KIND);
   });
 
-  it("cdp / ego-cli / lightpanda / none stay 'all' (zero behaviour change)", () => {
-    for (const kind of ["cdp", "ego-cli", "lightpanda", "none"] as const) {
+  it("cdp / ego-cli / lightpanda / moli / none stay 'all' (zero behaviour change)", () => {
+    // moli rides the SAME injection channel as lightpanda (P0 Q1: one serve =
+    // one shared browser context), so it has no structural exclusions.
+    for (const kind of ["cdp", "ego-cli", "lightpanda", "moli", "none"] as const) {
       expect(KIND_TOOL_SUPPORT[kind]).toBe("all");
     }
   });
@@ -101,6 +103,7 @@ describe("backendKindOf", () => {
     expect(backendKindOf("ego-cli")).toBe("ego-cli");
     expect(backendKindOf("tabbit-cli")).toBe("tabbit-cli");
     expect(backendKindOf("lightpanda")).toBe("lightpanda");
+    expect(backendKindOf("moli")).toBe("moli");
   });
 
   it("treats missing activation as 'none' (all open)", () => {

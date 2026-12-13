@@ -153,7 +153,7 @@ export const Config = z.object({
       probeError: z.string(),
       probeCode: z.string(),
       probeAt: z.number(),
-      probeEngine: z.union(['chrome', 'lightpanda', 'tabbit', 'obscura', 'unknown']),
+      probeEngine: z.union(['chrome', 'lightpanda', 'tabbit', 'obscura', 'moli', 'unknown']),
     }),
     z.object({
       kind: z.string(),
@@ -168,7 +168,7 @@ export const Config = z.object({
       probeError: z.string(),
       probeCode: z.string(),
       probeAt: z.number(),
-      probeEngine: z.union(['chrome', 'lightpanda', 'tabbit', 'obscura', 'unknown']),
+      probeEngine: z.union(['chrome', 'lightpanda', 'tabbit', 'obscura', 'moli', 'unknown']),
     }),
     z.object({
       kind: z.string(),
@@ -182,7 +182,7 @@ export const Config = z.object({
       probeError: z.string(),
       probeCode: z.string(),
       probeAt: z.number(),
-      probeEngine: z.union(['chrome', 'lightpanda', 'tabbit', 'obscura', 'unknown']),
+      probeEngine: z.union(['chrome', 'lightpanda', 'tabbit', 'obscura', 'moli', 'unknown']),
     }),
     // Obscura backend — a managed serve with its own profile + stealth knobs, so
     // it gets its own row shape rather than reusing the Lightpanda one.
@@ -200,7 +200,26 @@ export const Config = z.object({
       probeError: z.string(),
       probeCode: z.string(),
       probeAt: z.number(),
-      probeEngine: z.union(['chrome', 'lightpanda', 'tabbit', 'obscura', 'unknown']),
+      probeEngine: z.union(['chrome', 'lightpanda', 'tabbit', 'obscura', 'moli', 'unknown']),
+    }),
+    // Moli backend — managed `moli serve`; layout is part of the row because the
+    // capability projection (screenshot/screencast/coordinate input) depends on
+    // it, and a per-row UX keeps "this channel cannot do pixels" visible.
+    z.object({
+      kind: z.string(),
+      id: z.string(),
+      label: z.string(),
+      servePath: z.string(),
+      storageDir: z.string(),
+      layout: z.union(['mock', 'lazy', 'realtime']),
+      enabled: z.boolean(),
+      note: z.string(),
+      probeStatus: z.union(['unknown', 'ok', 'error']),
+      probeLatencyMs: z.number(),
+      probeError: z.string(),
+      probeCode: z.string(),
+      probeAt: z.number(),
+      probeEngine: z.union(['chrome', 'lightpanda', 'tabbit', 'obscura', 'moli', 'unknown']),
     }),
   ])).description('Ordered connection sequence: CDP endpoints and (at most one) local ego CLI link. The ACTIVATED entry receives every bcdp_* call; if the activation points at a disabled or removed entry, the FIRST enabled link in this order takes over (logged and shown by bcdp_doctor). Order IS the priority order.').volatile(),
   activeTargetId: z.string().description('Id of the activated entry in links. Empty = nothing activated (no silent adoption). A disabled/removed entry here falls back to the first enabled link in order.').volatile(),
@@ -281,6 +300,8 @@ export const Config = z.object({
   lightpandaArgs: z.string().description('Extra args appended to a managed `lightpanda serve` argv. --host/--port are managed and cannot be overridden.').volatile(),
   obscuraArgs: z.string().description('Extra args appended to a managed `obscura serve` argv. --host/--port/--workers/--ready-file are managed and cannot be overridden.').volatile(),
   obscuraFontDir: z.string().default('auto').description('Font directories for the managed `obscura serve` (its --font-dir, repeatable). auto (default) = the platform system font dirs that exist, which is what stops CJK screenshots from rendering as tofu; off = pass none (pre-1.24.0 behaviour); an absolute path = that directory verbatim. A --font-dir already present in obscuraArgs always wins.').volatile(),
+  moliArgs: z.string().description('Extra args appended to a managed `moli serve` argv. --host/--port/--profile-dir/--cookie-jar/--screencast-interval-ms are managed and cannot be overridden.').volatile(),
+  moliLayout: z.union(['mock', 'lazy', 'realtime']).default('mock').description('Layout for the managed `moli serve`. mock (default) = deterministic compatibility geometry with zero layout/paint, so screenshot / screencast / coordinate input are reported unsupported; lazy = on-demand layout; realtime = keep layout live. Only lazy/realtime make Moli a pixel-capable engine.').volatile(),
   // Deprecated read-compatible keys. The settings UI only writes canonical keys.
   castFpsCap: z.number().min(0).max(60).step(1),
   screencastQuality: z.number().min(1).max(100).step(1),
@@ -694,6 +715,9 @@ export function resolveConfig(config: RawConfig = {}): ResolvedConfig {
     localLaunchPolicy: oneOf(config.localLaunchPolicy, ['eager', 'on-demand', 'manual'], 'on-demand'),
     localUserDataDir: typeof config.localUserDataDir === 'string' ? config.localUserDataDir : '',
     lightpandaArgs: trimmed(config.lightpandaArgs),
+    moliArgs: trimmed(config.moliArgs),
+    // Schema `.default('mock')` 与本行必须同值（同上方 volatile 字段的教训）。
+    moliLayout: oneOf(config.moliLayout, ['mock', 'lazy', 'realtime'], 'mock'),
     obscuraArgs: trimmed(config.obscuraArgs),
     // Same value as the schema .default(): absent = 'auto' (fonts injected), an
     // explicitly cleared field = '' = off (a deliberate opt-out, not "auto").
@@ -761,7 +785,7 @@ export function normalizeProbeState<T extends LinkBase>(link: T): T {
     // Lightpanda backend: rows written before recognition carry no engine —
     // converge to 'unknown' (= full capabilities) instead of null-check ladders.
     probeEngine:
-      link.probeEngine === 'chrome' || link.probeEngine === 'lightpanda' || link.probeEngine === 'tabbit' || link.probeEngine === 'obscura'
+      link.probeEngine === 'chrome' || link.probeEngine === 'lightpanda' || link.probeEngine === 'tabbit' || link.probeEngine === 'obscura' || link.probeEngine === 'moli'
         ? link.probeEngine
         : 'unknown',
   }

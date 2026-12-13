@@ -101,6 +101,12 @@ export const KIND_TOOL_SUPPORT: Record<BackendKind, ReadonlySet<string> | 'all'>
   none: 'all',
   'tabbit-cli': new Set<string>(TABBIT_CLI_TOOLS),
   obscura: new Set<string>(OBSCURA_TOOLS),
+  // Moli 走**路子 A**（P0 Q1 实测：一个 serve 进程的所有 ws 共享同一 browser
+  // context），因此它用的是与 cdp / lightpanda 完全相同的注入式 ego 通道，
+  // 没有 obscura 那种「只实现了子集工具」的自有 executor —— 结构性排除为空，
+  // 工具面必须全开。像素类降级（mock 档下 screenshot / screencast / 坐标输入
+  // 返回 -32000）由 `capabilitiesFor('moli', layout)` 在运行时投影，不在这里封。
+  moli: 'all',
 }
 
 
@@ -120,7 +126,7 @@ export const kindSupportsTool = (name: string, kind: BackendKind): boolean => {
  * 从激活链路的 `kind` 派生通道类型。
  * 未知 kind 一律按 `'cdp'`（全开）——宁可多给不可误封；缺省/空串 = 未激活。
  */
-const KNOWN_KINDS: readonly BrowserLinkKind[] = ['cdp', 'ego-cli', 'lightpanda', 'tabbit-cli', 'obscura']
+const KNOWN_KINDS: readonly BrowserLinkKind[] = ['cdp', 'ego-cli', 'lightpanda', 'tabbit-cli', 'obscura', 'moli']
 
 export const backendKindOf = (linkKind: string | null | undefined): BackendKind => {
   if (linkKind === null || linkKind === undefined || linkKind === '') return 'none'

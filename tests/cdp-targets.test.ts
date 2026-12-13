@@ -3,6 +3,7 @@ import {
   normalizeEndpoint,
   sanitizeTargets,
   sanitizeLinks,
+  coerceLink,
   EGO_CLI_KIND,
   findLink,
   findTarget,
@@ -536,8 +537,32 @@ describe("lightpanda kind (managed serve singleton)", () => {
   });
 });
 
-// ── probe cold-start gate (config allowProbeColdStart) ──────────────────────
-// The heredoc probe rides `<cli> nodejs`, whose runtime-init side effect is
+describe("moli kind (managed serve singleton + layout normalization)", () => {
+  const moliRow = (id: string, extra: Record<string, unknown> = {}) => ({ kind: "moli", id, label: "", servePath: "", storageDir: "", layout: "mock", enabled: true, note: "", ...extra })
+  it("coerceLink keeps an auto-resolve row and defaults layout to mock", () => {
+    const link = coerceLink({ kind: "moli", id: "m", enabled: true, note: "" }) as { kind: string; layout: string; servePath: string }
+    expect(link.kind).toBe("moli")
+    // An EMPTY servePath is legal (auto-resolve), exactly like lightpanda/obscura.
+    expect(link.servePath).toBe("")
+    // A missing/garbage layout must not become a pixel-capable projection.
+    expect(link.layout).toBe("mock")
+    expect((coerceLink({ kind: "moli", id: "m2", enabled: true, note: "", layout: "bogus" }) as { layout: string }).layout).toBe("mock")
+    expect((coerceLink({ kind: "moli", id: "m3", enabled: true, note: "", layout: "lazy" }) as { layout: string }).layout).toBe("lazy")
+  })
+  it("sanitizeLinks keeps only the FIRST moli row and counts the drop", () => {
+    const r = sanitizeLinks([moliRow("a"), moliRow("b")])
+    expect(r.links.map((l) => l.id)).toEqual(["a"])
+    expect(r.droppedMoli).toBe(1)
+  })
+  it("upsertLink refuses a second moli row with a structured code", () => {
+    const links = sanitizeLinks([moliRow("only")]).links
+    const added = upsertLink(links, { kind: "moli", servePath: "" })
+    expect(added.ok).toBe(false)
+    if (!added.ok) expect(added.code).toBe("moli-already-exists")
+  })
+})
+
+// ── probe cold-start gate (config allowProbeColdStart) ──────────────────────// The heredoc probe rides `<cli> nodejs`, whose runtime-init side effect is
 // cold-starting the backing browser. With `cliProbeColdStart: false` the
 // plugin-mount probe must never pop that window.
 

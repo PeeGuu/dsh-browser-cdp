@@ -125,7 +125,7 @@ export interface EgoContext {
  * (enforced in `sanitizeLinks` / `upsertLink` / the panel). Array order is the
  * priority order and is unchanged by this widening.
  */
-export type BrowserLinkKind = 'cdp' | 'ego-cli' | 'lightpanda' | 'tabbit-cli' | 'obscura'
+export type BrowserLinkKind = 'cdp' | 'ego-cli' | 'lightpanda' | 'tabbit-cli' | 'obscura' | 'moli'
 
 /** Fields every sequence entry shares. */
 export interface LinkBase {
@@ -143,7 +143,7 @@ export interface LinkBase {
   probeCode?: string
   probeAt?: number
   /** Engine recognized from the last successful probe (`/json/version` `Browser` field). Absent on pre-Lightpanda rows → read as `'unknown'`. `'tabbit'` is set explicitly for tabbit-cli links (not detected from Browser string). */
-  probeEngine?: 'chrome' | 'lightpanda' | 'tabbit' | 'obscura' | 'unknown'
+  probeEngine?: 'chrome' | 'lightpanda' | 'tabbit' | 'obscura' | 'moli' | 'unknown'
 }
 
 /** `kind: 'cdp'` — exactly what R1 shipped. */
@@ -216,8 +216,37 @@ export interface ObscuraLink extends LinkBase {
   stealth: boolean
 }
 
+/**
+ * Moli 的布局三态（实测 1.1.31）：`mock` 是 `serve` 的默认（确定性兼容几何，
+ * 零布局零绘制），`lazy`（`-l`）按需排版、`realtime` 常驻几何。
+ *
+ * **像素能力按此三态投影**：`mock` 下 `Page.captureScreenshot` /
+ * `Page.startScreencast` / `Input.dispatchMouseEvent` 全部返回 `-32000`
+ * （"renderer layout is disabled; start Moli with --lazy or --realtime"）。
+ */
+export type MoliLayout = 'mock' | 'lazy' | 'realtime'
+
+/**
+ * `kind: 'moli'` — a MANAGED `moli serve` (headless, Rust/rusty_v8 engine).
+ *
+ * 与 obscura 的关键差别（P0 实测，findings §2.1）：Moli 的一个 serve 进程里
+ * **所有 ws 共享同一 browser context**，所以它走注入路线（`injectsEndpoint:
+ * true` + `channel.egoRuntime: true`），不需要 obscura 那套宿主常驻单连。
+ *
+ * 仍是窗口无关：`mock` 态没有任何像素输出，`lazy`/`realtime` 才有。
+ */
+export interface MoliLink extends LinkBase {
+  kind: 'moli'
+  /** '' = auto-resolve (PATH → ~/.local/bin → /opt/homebrew/bin → %LOCALAPPDATA%\\Programs\\moli). */
+  servePath: string
+  /** '' = `<stateDir>/moli-profile`. 实测：不传 profile 就落到 %TEMP%，本机 ACL 下直接 os error 5。 */
+  storageDir: string
+  /** 布局档位；`mock`（默认）零布局，像素类工具按能力投影降级。 */
+  layout: MoliLayout
+}
+
 /** One slot of the user's ordered connection sequence. */
-export type BrowserLink = CdpLink | EgoCliLink | LightpandaLink | TabbitCliLink | ObscuraLink
+export type BrowserLink = CdpLink | EgoCliLink | LightpandaLink | TabbitCliLink | ObscuraLink | MoliLink
 
 /** @deprecated R7 renamed this to `CdpLink`; kept so R1-era imports still resolve. */
 export type CdpTarget = CdpLink
@@ -405,6 +434,14 @@ export interface ResolvedConfig {
    * 'off'/'', or an explicit dir). Fixes CJK tofu in screenshots; see src/fonts.ts.
    */
   obscuraFontDir: string
+  /** Moli backend — extra `moli serve` args (managed flags filtered by the launcher). */
+  moliArgs: string
+  /**
+   * Moli backend — layout for the managed serve. `mock` keeps zero-layout mode
+   * (pixel tools degrade by capability projection); `lazy` / `realtime` enable
+   * screenshot, screencast and coordinate input.
+   */
+  moliLayout: MoliLayout
   // ── 阶段 10: JEV/Laya judge (see design-jev-pipeline.md) ────────────────
   //
   // These are first-class config, not "integration prerequisites in a footnote".

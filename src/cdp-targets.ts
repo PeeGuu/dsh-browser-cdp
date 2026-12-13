@@ -22,7 +22,7 @@
  *     and never touch a real clock or network.
  */
 
-import type { BrowserLink, BrowserLinkKind, CdpLink, CdpMode, EgoCliLink, LightpandaLink, ObscuraLink } from './types.ts'
+import type { BrowserLink, BrowserLinkKind, CdpLink, CdpMode, EgoCliLink, LightpandaLink, LinkBase, MoliLink, MoliLayout, ObscuraLink } from './types.ts'
 import { discoverWebSocketUrl, normalizeEndpoint, type CdpErrorCode } from './cdp/endpoint.ts'
 import { engineOf, type EngineId } from './cdp/capabilities.ts'
 import { launchLocalBrowser, localBrowserInfo } from './cdp/launcher.ts'
@@ -87,6 +87,17 @@ export const OBSCURA_KIND = 'obscura'
 /** Default panel label for an obscura link. */
 export const OBSCURA_LABEL = 'Obscura（受管）'
 
+/**
+ * Moli backend — a managed `moli serve` (Rust/rusty_v8, headless). Local-only
+ * singleton, but it rides the SAME endpoint-injection channel as lightpanda:
+ * P0 measurement showed every ws of one serve shares one browser context
+ * (findings §2.1), so there is no per-connection executor to own.
+ */
+export const MOLI_KIND = 'moli'
+
+/** Default panel label for a moli link. */
+export const MOLI_LABEL = 'Moli（受管）'
+
 // Endpoint validation + `/json/version` discovery moved to src/cdp/endpoint.ts
 // (M0.1). Re-exported above; nothing is defined here any more.
 
@@ -105,10 +116,25 @@ export function newTargetId(): string {
 export function coerceLink(raw: unknown): BrowserLink | null {
   if (typeof raw !== 'object' || raw === null) return null
   const rec = raw as Record<string, unknown>
+  // Probe state rides along for EVERY kind: it is written back by the panel and
+  // must survive a restart, and a kind-specific branch that rebuilds the row
+  // from scratch silently dropped it (a row would come back probeEngine
+  // 'unknown' after every reload). Values are validated by
+  // `normalizeProbeState`; garbage is simply not copied here.
+  const probe: Partial<LinkBase> = {}
+  if (rec.probeStatus === 'ok' || rec.probeStatus === 'error' || rec.probeStatus === 'unknown') probe.probeStatus = rec.probeStatus
+  if (typeof rec.probeLatencyMs === 'number' && Number.isFinite(rec.probeLatencyMs)) probe.probeLatencyMs = rec.probeLatencyMs
+  if (typeof rec.probeError === 'string') probe.probeError = rec.probeError
+  if (typeof rec.probeCode === 'string') probe.probeCode = rec.probeCode
+  if (typeof rec.probeAt === 'number' && Number.isFinite(rec.probeAt)) probe.probeAt = rec.probeAt
+  if (rec.probeEngine === 'chrome' || rec.probeEngine === 'lightpanda' || rec.probeEngine === 'tabbit' || rec.probeEngine === 'obscura' || rec.probeEngine === 'moli' || rec.probeEngine === 'unknown') {
+    probe.probeEngine = rec.probeEngine
+  }
   const base = {
     id: typeof rec.id === 'string' && rec.id.trim() !== '' ? rec.id.trim() : newTargetId(),
     enabled: rec.enabled === undefined ? true : Boolean(rec.enabled),
     note: typeof rec.note === 'string' ? rec.note : '',
+    ...probe,
   }
   const label = typeof rec.label === 'string' ? rec.label.trim() : ''
 
@@ -153,6 +179,20 @@ export function coerceLink(raw: unknown): BrowserLink | null {
       stealth: rec.stealth !== false,
     }
   }
+  if (rec.kind === MOLI_KIND) {
+    return {
+      ...base,
+      kind: MOLI_KIND,
+      label: label === '' ? MOLI_LABEL : label,
+      // '' = auto-resolve, exactly like lightpanda/obscura. A row is NOT dirty
+      // for leaving it empty — the launcher probes PATH and the platform roots.
+      servePath: typeof rec.servePath === 'string' ? rec.servePath.trim() : '',
+      storageDir: typeof rec.storageDir === 'string' ? rec.storageDir.trim() : '',
+      // Unknown/absent layout converges to the serve default (`mock`) instead of
+      // inventing a pixel-capable projection a mock serve cannot honour.
+      layout: rec.layout === 'lazy' || rec.layout === 'realtime' ? rec.layout : 'mock',
+    }
+  }
   if (rec.kind === TABBIT_CLI_KIND) {
     const cliPath = typeof rec.cliPath === 'string' ? rec.cliPath.trim() : ''
     return {
@@ -186,6 +226,8 @@ export interface SanitizeLinksResult {
   droppedTabbitCli: number
   /** Obscura backend — extra `obscura` rows dropped to honour the local-only singleton. */
   droppedObscura: number
+  /** Moli backend — extra `moli` rows dropped to honour the local-only singleton. */
+  droppedMoli: number
   /** Entries dropped because they carried no usable identity at all. */
   droppedInvalid: number
 }
@@ -199,18 +241,20 @@ export interface SanitizeLinksResult {
  * rest and counting them for the doctor).
  */
 export function sanitizeLinks(raw: unknown, max: number = MAX_TARGETS): SanitizeLinksResult {
-  if (!Array.isArray(raw)) return { links: [], droppedEgoCli: 0, droppedLightpanda: 0, droppedTabbitCli: 0, droppedObscura: 0, droppedInvalid: 0 }
+  if (!Array.isArray(raw)) return { links: [], droppedEgoCli: 0, droppedLightpanda: 0, droppedTabbitCli: 0, droppedObscura: 0, droppedMoli: 0, droppedInvalid: 0 }
   const out: BrowserLink[] = []
   const seen = new Set<string>()
   let droppedEgoCli = 0
   let droppedLightpanda = 0
   let droppedTabbitCli = 0
   let droppedObscura = 0
+  let droppedMoli = 0
   let droppedInvalid = 0
   let sawEgoCli = false
   let sawLightpanda = false
   let sawTabbitCli = false
   let sawObscura = false
+  let sawMoli = false
   for (const entry of raw) {
     const link = coerceLink(entry)
     if (!link) { droppedInvalid += 1; continue }
@@ -235,12 +279,17 @@ export function sanitizeLinks(raw: unknown, max: number = MAX_TARGETS): Sanitize
       if (sawObscura) { droppedObscura += 1; continue }
       sawObscura = true
     }
+    if (link.kind === MOLI_KIND) {
+      // Same local-only singleton rule: one machine, one managed moli serve.
+      if (sawMoli) { droppedMoli += 1; continue }
+      sawMoli = true
+    }
     if (seen.has(link.id)) link.id = newTargetId()
     seen.add(link.id)
     out.push(link)
     if (out.length >= max) break
   }
-  return { links: out, droppedEgoCli, droppedLightpanda, droppedTabbitCli, droppedObscura, droppedInvalid }
+  return { links: out, droppedEgoCli, droppedLightpanda, droppedTabbitCli, droppedObscura, droppedMoli, droppedInvalid }
 }
 
 /**
@@ -325,7 +374,7 @@ export function attachMatchesLink(attach: AttachState, link: BrowserLink): boole
 }
 
 /** Why an upsert was refused. Refusals are structured, never silent. */
-export type UpsertRefusalCode = 'ego-cli-already-exists' | 'lightpanda-already-exists' | 'tabbit-cli-already-exists' | 'obscura-already-exists' | 'link-limit-reached' | 'unusable-row'
+export type UpsertRefusalCode = 'ego-cli-already-exists' | 'lightpanda-already-exists' | 'tabbit-cli-already-exists' | 'obscura-already-exists' | 'moli-already-exists' | 'link-limit-reached' | 'unusable-row'
 
 export type UpsertLinkResult =
   | { ok: true; links: BrowserLink[]; link: BrowserLink }
@@ -344,7 +393,7 @@ export function upsertLink(
   // `kind` is taken from the union explicitly: intersecting the two Partial
   // shapes collapses it to `never`, which would make it impossible to add a
   // link at all.
-  patch: Omit<Partial<CdpLink>, 'kind'> & Omit<Partial<EgoCliLink>, 'kind'> & Omit<Partial<LightpandaLink>, 'kind'> & Omit<Partial<ObscuraLink>, 'kind'> & { id?: string; kind?: BrowserLinkKind },
+  patch: Omit<Partial<CdpLink>, 'kind'> & Omit<Partial<EgoCliLink>, 'kind'> & Omit<Partial<LightpandaLink>, 'kind'> & Omit<Partial<ObscuraLink>, 'kind'> & Omit<Partial<MoliLink>, 'kind'> & { id?: string; kind?: BrowserLinkKind },
 ): UpsertLinkResult {
   const id = typeof patch.id === 'string' && patch.id !== '' ? patch.id : newTargetId()
   const existing = findLink(links, id)
@@ -374,6 +423,13 @@ export function upsertLink(
         message: 'the obscura link already exists — at most one managed serve is allowed per machine',
       }
     }
+    if (merged.kind === MOLI_KIND && links.some((link) => link.kind === MOLI_KIND)) {
+      return {
+        ok: false,
+        code: 'moli-already-exists',
+        message: 'the Moli link already exists — at most one managed serve is allowed per machine',
+      }
+    }
     if (links.length >= MAX_TARGETS) {
       return { ok: false, code: 'link-limit-reached', message: `the sequence is capped at ${MAX_TARGETS} entries` }
     }
@@ -399,6 +455,13 @@ export function upsertLink(
       ok: false,
       code: 'obscura-already-exists',
       message: 'the obscura link already exists — at most one managed serve is allowed per machine',
+    }
+  }
+  if (merged.kind === MOLI_KIND && links.some((link) => link.kind === MOLI_KIND && link.id !== id)) {
+    return {
+      ok: false,
+      code: 'moli-already-exists',
+      message: 'the Moli link already exists — at most one managed serve is allowed per machine',
     }
   }
   return { ok: true, links: links.map((link) => (link.id === id ? merged : link)), link: merged }
@@ -740,6 +803,8 @@ export interface RefreshInput {
   obscuraArgs?: string
   /** Obscura backend — font-dir knob for the managed serve ('auto' = system dirs). */
   obscuraFontDir?: string
+  /** Moli backend — extra `moli serve` args (config knob), filtered by the launcher. */
+  moliArgs?: string
   /**
    * Tabbit bridge — how the host answers "is the tabbit CLI usable right now".
    *

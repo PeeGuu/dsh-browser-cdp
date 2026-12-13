@@ -32,7 +32,7 @@ describe("dual capture config", () => {
       ffmpegFps: 20, ffmpegMaxWidth: 1280, ffmpegBitrateKbps: 4000, ffmpegEncoder: "auto", ffmpegPath: "", githubMirror: "",
       runtimeArgs: "", chromeArgs: "", browserProxy: "", proxyGroup: [], proxyMode: "auto", proxyProbeTimeoutMs: 3000, isolateSpaces: false, idleTimeoutMin: 0, defaultSpace: ":auto",
       links: [], activeTargetId: "", cdpMode: "auto", cdpProbeTimeoutMs: 3000,
-      cursorHud: true, cursorName: "DeepSeek", allowLocalFallback: false, localHeadless: defaultLocalHeadless(), headlessMode: "auto", autoHeadedOnHuman: true, localLaunchPolicy: "on-demand", localUserDataDir: "", lightpandaArgs: "", obscuraArgs: "", obscuraFontDir: "auto", legacyEgoToolNames: false, remoteEnabled: true,
+      cursorHud: true, cursorName: "DeepSeek", allowLocalFallback: false, localHeadless: defaultLocalHeadless(), headlessMode: "auto", autoHeadedOnHuman: true, localLaunchPolicy: "on-demand", localUserDataDir: "", lightpandaArgs: "", obscuraArgs: "", obscuraFontDir: "auto", moliArgs: "", moliLayout: "mock", legacyEgoToolNames: false, remoteEnabled: true,
       // 探测冷启动闸门默认关：挂载探测绝不拉起浏览器。
       allowProbeColdStart: false,
       cliFramePollEnabled: true,
@@ -58,7 +58,7 @@ describe("dual capture config", () => {
       ffmpegFps: 20, ffmpegMaxWidth: 1280, ffmpegBitrateKbps: 4000, ffmpegEncoder: "auto", ffmpegPath: "", githubMirror: "",
       runtimeArgs: "", chromeArgs: "", browserProxy: "", proxyGroup: [], proxyMode: "auto", proxyProbeTimeoutMs: 3000, isolateSpaces: false, idleTimeoutMin: 0, defaultSpace: ":auto",
       links: [], activeTargetId: "", cdpMode: "auto", cdpProbeTimeoutMs: 3000,
-      cursorHud: true, cursorName: "DeepSeek", allowLocalFallback: false, localHeadless: defaultLocalHeadless(), headlessMode: "auto", autoHeadedOnHuman: true, localLaunchPolicy: "on-demand", localUserDataDir: "", lightpandaArgs: "", obscuraArgs: "", obscuraFontDir: "auto", legacyEgoToolNames: false, remoteEnabled: true,
+      cursorHud: true, cursorName: "DeepSeek", allowLocalFallback: false, localHeadless: defaultLocalHeadless(), headlessMode: "auto", autoHeadedOnHuman: true, localLaunchPolicy: "on-demand", localUserDataDir: "", lightpandaArgs: "", obscuraArgs: "", obscuraFontDir: "auto", moliArgs: "", moliLayout: "mock", legacyEgoToolNames: false, remoteEnabled: true,
       allowProbeColdStart: false,
       cliFramePollEnabled: true,
       // 工具分级注入默认：lazy + 三级全开放（core 级不可封印）。
@@ -449,5 +449,32 @@ describe("localHeadless resolution (issue #22 M-B)", () => {
   it("keeps an explicit false even where the fallback would say headless", () => {
     // The core M-B contract: an explicit "give me a window" is never overridden.
     expect(resolveConfig({ localHeadless: false } as never).localHeadless).toBe(false)
+  })
+})
+
+describe("moli backend — row round-trip + probe engine", () => {
+  const row = {
+    kind: "moli", id: "m1", label: "Moli（受管）", servePath: "", storageDir: "E:/profile/moli",
+    layout: "lazy", enabled: true, note: "", probeStatus: "ok", probeLatencyMs: 12,
+    probeError: "", probeCode: "ok", probeAt: 1, probeEngine: "moli",
+  }
+
+  it("keeps every moli field through resolveConfig (nothing silently dropped)", () => {
+    const out = resolveConfig({ links: [row], activeTargetId: "m1" } as never)
+    expect(out.links).toHaveLength(1)
+    expect(out.links[0]).toMatchObject({
+      kind: "moli", id: "m1", servePath: "", storageDir: "E:/profile/moli", layout: "lazy",
+    })
+  })
+
+  it("does not flatten probeEngine:'moli' to 'unknown'", () => {
+    const out = resolveConfig({ links: [row] } as never)
+    expect(out.links[0]!.probeEngine).toBe("moli")
+  })
+
+  it("defaults moliLayout to mock and passes explicit values through", () => {
+    expect(resolveConfig({}).moliLayout).toBe("mock")
+    expect(resolveConfig({ moliLayout: "realtime" } as never).moliLayout).toBe("realtime")
+    expect(resolveConfig({ moliLayout: "bogus" } as never).moliLayout).toBe("mock")
   })
 })
