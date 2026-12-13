@@ -43,6 +43,7 @@ import { CLIENT_BUILD } from './build'
 import { SPACE_META_EN, SPACE_META_ZH } from './locales'
 import { createSpacesCoalescer, formatPageCount, formatSpaceMeta, joinMeta, truncateLastActive } from './space-meta'
 import { handoffBarModel, handoffButtonHint } from './handoff-bar'
+import { PHASE_CLASS, createPhaseTracker, sessionPhase } from './session-phase'
 
 		// #region CDP browser bridge client: realtime watch-bubble
 		//
@@ -674,8 +675,21 @@ const inject = ['slots', 'locale', 'connection', 'sessions', 'conversation']
 			}
 		}
 		const OPEN_KEY = 'dsh.ego.watch.open'
-		// Treat the agent as "active" when any page was touched within this window.
-		const ACTIVE_WINDOW_MS = 3000
+		// THE STATUS DOT IS A PHASE, NOT A LIVENESS GUESS (task_41/42). See ./session-phase.ts for the
+		// machine; this is only the place it is applied to the panel. Two consequences worth naming:
+		//   * no wall clock is read here any more. The old `ACTIVE_WINDOW_MS = 3000` window made the dot
+		//     say "busy" for 3 s after the agent stopped and "idle" during a 4 s tool call.
+		//   * a phase change writes the class list ONCE (task_42): the tracker reports `changed`, and
+		//     this helper returns without touching the DOM when the phase is unchanged.
+		const phaseTracker = createPhaseTracker()
+		let lastLeaseOwner = 'none'
+		const paintStatusPhase = (el: any, facts: any) => {
+			const step = phaseTracker.observe(facts)
+			if (!step.changed || !el) return step
+			for (const cls of Object.values(PHASE_CLASS)) el.classList.remove(cls)
+			el.classList.add(PHASE_CLASS[step.phase as keyof typeof PHASE_CLASS])
+			return step
+		}
 
 		const PANEL_CSS = `
 /* ---- deep Apple / macOS dark-glass chrome ---- */
@@ -2913,21 +2927,20 @@ h('button', { type: 'button', disabled: !writable || isFull(links) || hasCliLink
 					}
 				liveCount = lastList.length
 				fab.classList.add('dsh-ego-live')
-				// Busy signal: derived from whether any page was touched recently.
-				// Previously lived in the now-removed polling scheduler; moved
-				// here so the SSE `spaces` event keeps the status dot live.
-				const busy = lastList.some(s => (Date.now() - (s.lastActive || 0)) <= ACTIVE_WINDOW_MS)
-				if (busy !== lastSawActive) {
-					fab.classList.toggle('dsh-ego-busy', busy)
-					lastSawActive = busy
-				} else {
-					fab.classList.remove('dsh-ego-busy')
-				}
 					// If the user picked a tab on the bar, keep showing that tab
 					// (even as the agent opens new pages); else follow the newest.
 					const sel = selectedTabId !== null ? lastList.find(x => x.targetId === selectedTabId) : null
 					const current = sel || activeMarked
 					currentActiveId = current.targetId
+					// THE STATUS DOT IS A PHASE, NOT A LIVENESS GUESS (task_41). The old line here asked
+					// "was any page touched in the last 3 s?", which lit the dot for quiet stretches and
+					// blanked it during a slow call. The phase comes from WHO drove the tab (the focus
+					// record's sessionId) and whether a person holds the lease -- events, never a clock.
+					paintStatusPhase(fab, {
+						sessionId: ownerOf(current.targetId)?.source ? ownerOf(current.targetId)?.sessionId ?? null : null,
+						focusSessionId: ownerOf(current.targetId)?.sessionId ?? null,
+						handoffOwner: lastLeaseOwner
+					})
 					syncWatch(current.targetId)
 					setTitle(sel ? wt('title') : wt('titleLive'))
 					renderLiveMain(current, sel)
@@ -3186,7 +3199,6 @@ h('button', { type: 'button', disabled: !writable || isFull(links) || hasCliLink
 				//     too, but we do an explicit fetch to surface any error early).
 				// The response carries NO thumbnail bytes (worker /api/spaces is
 				// pure metadata now); thumbnails come from the SSE frame cache.
-				let lastSawActive = false
 				// ego-cli degraded frame source: when /spaces reports cliFrameMode (no CDP
 				// screencast worker, a local ego-cli link active), the host returns ONE
 				// synthetic space; we seed frameCache with the cli-frame route URL for an
@@ -3617,6 +3629,7 @@ clearTimeout((panel as any)._dshHideT)
 				// uses (handoff-bar), so the two panels cannot disagree.
 				let lastHandoffAt = 0
 				const applyHandoff = (lease: any) => {
+					lastLeaseOwner = String((lease && lease.owner) || 'none')
 					if (disposed || !handoffEl) return
 					const bar = handoffBarModel(lease)
 					handoffEl.classList.toggle('show', bar.show)
@@ -5149,11 +5162,18 @@ clearTimeout((panel as any)._dshHideT)
 				? (this.lastList.find(function (s: any) { return s.activeSource === 'focus-session' }) || null)?.targetId ?? null
 				: null
 			this.liveCount = this.lastList.length
-			// Busy signal: derived from whether any page was touched recently.
-			// Previously this lived in the now-removed polling scheduler; moved
-			// here so the SSE `spaces` event keeps the status dot live.
-			var busy = this.lastList.some(function (s: any) { return (Date.now() - (s.lastActive || 0)) <= ACTIVE_WINDOW_MS })
-			if (busy !== this.lastSawActive) this.lastSawActive = busy
+			// THE PHASE COMES FROM OWNERSHIP EVENTS (task_41), not from "was a page touched in the last
+			// 3 s". `busy` remains the store-facing boolean (the renderer paints one dot), but it is now
+			// DERIVED from the phase instead of from a timestamp: acting means THIS session drove the
+			// page, settling means somebody else did, handoff means a person holds the lease.
+			var focusRec = this.owners.get(this.agentActiveId || '')
+			var phase = sessionPhase({
+				sessionId: this.sessionId || null,
+				focusSessionId: (focusRec && focusRec.sessionId) || null,
+				handoffOwner: (this.handoff && this.handoff.owner) || lastLeaseOwner,
+			})
+			this.phase = phase
+			this.lastSawActive = phase === 'acting'
 			this._recompute()
 		}
 		/**
