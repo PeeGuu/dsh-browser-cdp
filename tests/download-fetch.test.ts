@@ -175,6 +175,11 @@ describe('bcdp_download tool surface (host half)', () => {
     await rm(dir, { recursive: true, force: true })
   })
 
+  // 这组用例唯一的"重活"是首次 import 整份 host 半（src/index.ts，6000+ 行）。
+  // 全套并行跑时 CPU 被 200+ 个文件抢，5s 默认超时会把一次纯 CPU 编译判成失败
+  // （单独跑 1.1s、全量跑偶发红）。超时按"首次 transform"给足，不放宽断言。
+  const SURFACE_TIMEOUT = 30_000
+
   const surface = async () => {
     const { apply } = await import('../src/index.ts')
     const h = makeHarness()
@@ -190,7 +195,7 @@ describe('bcdp_download tool surface (host half)', () => {
     expect(String(props.properties?.linkSelector?.description)).toContain('Exclusive with url')
     expect(String(props.properties?.url?.description)).toContain('Exclusive with linkSelector')
     expect(String(props.properties?.linkSelector?.description)).toContain('savePath')
-  })
+  }, SURFACE_TIMEOUT)
 
   it('wires both lanes into the one tool definition (revert would drop it)', async () => {
     // defineTool keeps only the host-facing fields, so the wiring is pinned in
@@ -218,7 +223,7 @@ describe('bcdp_download tool surface (host half)', () => {
     const out = (await h.handles.get('bcdp_download')!.execute({ url: 'http://127.0.0.1:18997/inline', savePath: path.join(dir, 'a.pdf') }, {})) as Record<string, unknown>
     expect(out).toMatchObject({ ok: false, code: 'engine-unsupported', retry: 'never' })
     expect(String(out.error)).toContain('CDP endpoint')
-  })
+  }, SURFACE_TIMEOUT)
 
   it('refuses a fetch lane mixed with a click trigger before touching the browser', async () => {
     const h = await surface()
@@ -227,5 +232,5 @@ describe('bcdp_download tool surface (host half)', () => {
       {},
     )) as Record<string, unknown>
     expect(out).toMatchObject({ ok: false, code: 'bad-args', retry: 'never' })
-  })
+  }, SURFACE_TIMEOUT)
 })
