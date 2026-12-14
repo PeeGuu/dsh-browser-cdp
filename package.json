@@ -19,6 +19,7 @@
     "runtime/",
     "icon.svg",
     "skills/",
+    "bdd/",
     "locale/",
     "cordis.patch.yml",
     "dsh-plugin.json",
@@ -79,7 +80,10 @@
     "check:version": "node scripts/star-version.mjs --check",
     "prepack": "npm run check:version && npm run build",
     "prebuild": "node scripts/star-version.mjs",
-    "lint": "eslint src tests"
+    "lint": "eslint src tests",
+    "bdd:gen": "node scripts/gen-bdd-shadow.mjs --all",
+    "bdd:check": "node scripts/gen-bdd-shadow.mjs --check",
+    "test:shadow": "node scripts/test-shadow.mjs --check"
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "^3.18.4"

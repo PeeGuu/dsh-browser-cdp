@@ -1,0 +1,513 @@
+{
+  "$schema": "bdd-shadow/1",
+  "repo": "dsh-browser-cdp",
+  "srcRoots": [
+    "src"
+  ],
+  "extensions": [
+    ".ts",
+    ".tsx",
+    ".js",
+    ".mjs",
+    ".cjs"
+  ],
+  "expect": {
+    "files": 123,
+    "mirrors": 123,
+    "anchors": 607
+  },
+  "mirrors": [
+    {
+      "src": "src/browser-fetch.ts",
+      "mirror": "bdd/src/browser-fetch.feature"
+    },
+    {
+      "src": "src/captcha.ts",
+      "mirror": "bdd/src/captcha.feature"
+    },
+    {
+      "src": "src/cast-server.ts",
+      "mirror": "bdd/src/cast-server.feature"
+    },
+    {
+      "src": "src/cast/cli-frame-poller.ts",
+      "mirror": "bdd/src/cast/cli-frame-poller.feature"
+    },
+    {
+      "src": "src/cast/fallback-tab-report.ts",
+      "mirror": "bdd/src/cast/fallback-tab-report.feature"
+    },
+    {
+      "src": "src/cast/handoff-lease.ts",
+      "mirror": "bdd/src/cast/handoff-lease.feature"
+    },
+    {
+      "src": "src/cast/handoff.ts",
+      "mirror": "bdd/src/cast/handoff.feature"
+    },
+    {
+      "src": "src/cast/panel-actions.ts",
+      "mirror": "bdd/src/cast/panel-actions.feature"
+    },
+    {
+      "src": "src/cast/panel-audit-wire.ts",
+      "mirror": "bdd/src/cast/panel-audit-wire.feature"
+    },
+    {
+      "src": "src/cast/panel-audit.ts",
+      "mirror": "bdd/src/cast/panel-audit.feature"
+    },
+    {
+      "src": "src/cast/run-queue.ts",
+      "mirror": "bdd/src/cast/run-queue.feature"
+    },
+    {
+      "src": "src/cast/trajectory.ts",
+      "mirror": "bdd/src/cast/trajectory.feature"
+    },
+    {
+      "src": "src/cdp-targets.ts",
+      "mirror": "bdd/src/cdp-targets.feature"
+    },
+    {
+      "src": "src/cdp/capabilities.ts",
+      "mirror": "bdd/src/cdp/capabilities.feature"
+    },
+    {
+      "src": "src/cdp/cli-link.ts",
+      "mirror": "bdd/src/cdp/cli-link.feature"
+    },
+    {
+      "src": "src/cdp/dom.ts",
+      "mirror": "bdd/src/cdp/dom.feature"
+    },
+    {
+      "src": "src/cdp/endpoint.ts",
+      "mirror": "bdd/src/cdp/endpoint.feature"
+    },
+    {
+      "src": "src/cdp/events.ts",
+      "mirror": "bdd/src/cdp/events.feature"
+    },
+    {
+      "src": "src/cdp/input.ts",
+      "mirror": "bdd/src/cdp/input.feature"
+    },
+    {
+      "src": "src/cdp/launcher.ts",
+      "mirror": "bdd/src/cdp/launcher.feature"
+    },
+    {
+      "src": "src/cdp/marks.ts",
+      "mirror": "bdd/src/cdp/marks.feature"
+    },
+    {
+      "src": "src/cdp/page.ts",
+      "mirror": "bdd/src/cdp/page.feature"
+    },
+    {
+      "src": "src/cdp/proxy-base.ts",
+      "mirror": "bdd/src/cdp/proxy-base.feature"
+    },
+    {
+      "src": "src/cdp/session.ts",
+      "mirror": "bdd/src/cdp/session.feature"
+    },
+    {
+      "src": "src/cdp/tabbit-cli-link.ts",
+      "mirror": "bdd/src/cdp/tabbit-cli-link.feature"
+    },
+    {
+      "src": "src/cdp/tabbit-receipts.ts",
+      "mirror": "bdd/src/cdp/tabbit-receipts.feature"
+    },
+    {
+      "src": "src/channel-ladder.ts",
+      "mirror": "bdd/src/channel-ladder.feature"
+    },
+    {
+      "src": "src/client/build.ts",
+      "mirror": "bdd/src/client/build.feature"
+    },
+    {
+      "src": "src/client/fab-pos.ts",
+      "mirror": "bdd/src/client/fab-pos.feature"
+    },
+    {
+      "src": "src/client/fam-links.ts",
+      "mirror": "bdd/src/client/fam-links.feature"
+    },
+    {
+      "src": "src/client/fam-write.ts",
+      "mirror": "bdd/src/client/fam-write.feature"
+    },
+    {
+      "src": "src/client/family-host.ts",
+      "mirror": "bdd/src/client/family-host.feature"
+    },
+    {
+      "src": "src/client/gen1-gate.ts",
+      "mirror": "bdd/src/client/gen1-gate.feature"
+    },
+    {
+      "src": "src/client/guide-steps.ts",
+      "mirror": "bdd/src/client/guide-steps.feature"
+    },
+    {
+      "src": "src/client/guide.tsx",
+      "mirror": "bdd/src/client/guide.feature"
+    },
+    {
+      "src": "src/client/handoff-bar.ts",
+      "mirror": "bdd/src/client/handoff-bar.feature"
+    },
+    {
+      "src": "src/client/headless-locale.ts",
+      "mirror": "bdd/src/client/headless-locale.feature"
+    },
+    {
+      "src": "src/client/index.ts",
+      "mirror": "bdd/src/client/index.feature"
+    },
+    {
+      "src": "src/client/locales.ts",
+      "mirror": "bdd/src/client/locales.feature"
+    },
+    {
+      "src": "src/client/moli-locale.ts",
+      "mirror": "bdd/src/client/moli-locale.feature"
+    },
+    {
+      "src": "src/client/obscura-locale.ts",
+      "mirror": "bdd/src/client/obscura-locale.feature"
+    },
+    {
+      "src": "src/client/proxy-locale.ts",
+      "mirror": "bdd/src/client/proxy-locale.feature"
+    },
+    {
+      "src": "src/client/session-phase.ts",
+      "mirror": "bdd/src/client/session-phase.feature"
+    },
+    {
+      "src": "src/client/space-meta.ts",
+      "mirror": "bdd/src/client/space-meta.feature"
+    },
+    {
+      "src": "src/client/star-row-copy.ts",
+      "mirror": "bdd/src/client/star-row-copy.feature"
+    },
+    {
+      "src": "src/config.ts",
+      "mirror": "bdd/src/config.feature"
+    },
+    {
+      "src": "src/console-buffer.ts",
+      "mirror": "bdd/src/console-buffer.feature"
+    },
+    {
+      "src": "src/cookie-bridge.ts",
+      "mirror": "bdd/src/cookie-bridge.feature"
+    },
+    {
+      "src": "src/cookie-vault.ts",
+      "mirror": "bdd/src/cookie-vault.feature"
+    },
+    {
+      "src": "src/download-source.ts",
+      "mirror": "bdd/src/download-source.feature"
+    },
+    {
+      "src": "src/errors.ts",
+      "mirror": "bdd/src/errors.feature"
+    },
+    {
+      "src": "src/ffmpeg-installation.ts",
+      "mirror": "bdd/src/ffmpeg-installation.feature"
+    },
+    {
+      "src": "src/ffmpeg-manifest.ts",
+      "mirror": "bdd/src/ffmpeg-manifest.feature"
+    },
+    {
+      "src": "src/ffmpeg-probe.ts",
+      "mirror": "bdd/src/ffmpeg-probe.feature"
+    },
+    {
+      "src": "src/fonts.ts",
+      "mirror": "bdd/src/fonts.feature"
+    },
+    {
+      "src": "src/gateway.ts",
+      "mirror": "bdd/src/gateway.feature"
+    },
+    {
+      "src": "src/help.ts",
+      "mirror": "bdd/src/help.feature"
+    },
+    {
+      "src": "src/index.ts",
+      "mirror": "bdd/src/index.feature"
+    },
+    {
+      "src": "src/jev/act.ts",
+      "mirror": "bdd/src/jev/act.feature"
+    },
+    {
+      "src": "src/jev/anchors.ts",
+      "mirror": "bdd/src/jev/anchors.feature"
+    },
+    {
+      "src": "src/jev/attempt.ts",
+      "mirror": "bdd/src/jev/attempt.feature"
+    },
+    {
+      "src": "src/jev/client.ts",
+      "mirror": "bdd/src/jev/client.feature"
+    },
+    {
+      "src": "src/jev/effects.ts",
+      "mirror": "bdd/src/jev/effects.feature"
+    },
+    {
+      "src": "src/jev/frame.ts",
+      "mirror": "bdd/src/jev/frame.feature"
+    },
+    {
+      "src": "src/jev/judge.ts",
+      "mirror": "bdd/src/jev/judge.feature"
+    },
+    {
+      "src": "src/jev/loop.ts",
+      "mirror": "bdd/src/jev/loop.feature"
+    },
+    {
+      "src": "src/jev/pipe.ts",
+      "mirror": "bdd/src/jev/pipe.feature"
+    },
+    {
+      "src": "src/jev/prompt.ts",
+      "mirror": "bdd/src/jev/prompt.feature"
+    },
+    {
+      "src": "src/jev/render.ts",
+      "mirror": "bdd/src/jev/render.feature"
+    },
+    {
+      "src": "src/jev/wire.ts",
+      "mirror": "bdd/src/jev/wire.feature"
+    },
+    {
+      "src": "src/local-launch.ts",
+      "mirror": "bdd/src/local-launch.feature"
+    },
+    {
+      "src": "src/login-import.ts",
+      "mirror": "bdd/src/login-import.feature"
+    },
+    {
+      "src": "src/obscura/session.ts",
+      "mirror": "bdd/src/obscura/session.feature"
+    },
+    {
+      "src": "src/obscura/tools.ts",
+      "mirror": "bdd/src/obscura/tools.feature"
+    },
+    {
+      "src": "src/proxy-group.ts",
+      "mirror": "bdd/src/proxy-group.feature"
+    },
+    {
+      "src": "src/proxy-tool.ts",
+      "mirror": "bdd/src/proxy-tool.feature"
+    },
+    {
+      "src": "src/quick-search-service.ts",
+      "mirror": "bdd/src/quick-search-service.feature"
+    },
+    {
+      "src": "src/ref-generations.ts",
+      "mirror": "bdd/src/ref-generations.feature"
+    },
+    {
+      "src": "src/runtime/backend-runtime.ts",
+      "mirror": "bdd/src/runtime/backend-runtime.feature"
+    },
+    {
+      "src": "src/runtime/cdp-runtime.ts",
+      "mirror": "bdd/src/runtime/cdp-runtime.feature"
+    },
+    {
+      "src": "src/runtime/close-plan.ts",
+      "mirror": "bdd/src/runtime/close-plan.feature"
+    },
+    {
+      "src": "src/runtime/ego-cli-runtime.ts",
+      "mirror": "bdd/src/runtime/ego-cli-runtime.feature"
+    },
+    {
+      "src": "src/runtime/focus.ts",
+      "mirror": "bdd/src/runtime/focus.feature"
+    },
+    {
+      "src": "src/runtime/lightpanda-runtime.ts",
+      "mirror": "bdd/src/runtime/lightpanda-runtime.feature"
+    },
+    {
+      "src": "src/runtime/moli-runtime.ts",
+      "mirror": "bdd/src/runtime/moli-runtime.feature"
+    },
+    {
+      "src": "src/runtime/obscura-runtime.ts",
+      "mirror": "bdd/src/runtime/obscura-runtime.feature"
+    },
+    {
+      "src": "src/runtime/probe-scheduler.ts",
+      "mirror": "bdd/src/runtime/probe-scheduler.feature"
+    },
+    {
+      "src": "src/runtime/refresh-sync.ts",
+      "mirror": "bdd/src/runtime/refresh-sync.feature"
+    },
+    {
+      "src": "src/runtime/stats.ts",
+      "mirror": "bdd/src/runtime/stats.feature"
+    },
+    {
+      "src": "src/runtime/tabbit-runtime.ts",
+      "mirror": "bdd/src/runtime/tabbit-runtime.feature"
+    },
+    {
+      "src": "src/search-chrome.ts",
+      "mirror": "bdd/src/search-chrome.feature"
+    },
+    {
+      "src": "src/settings.ts",
+      "mirror": "bdd/src/settings.feature"
+    },
+    {
+      "src": "src/skill/index.ts",
+      "mirror": "bdd/src/skill/index.feature"
+    },
+    {
+      "src": "src/support/cross-layer.ts",
+      "mirror": "bdd/src/support/cross-layer.feature"
+    },
+    {
+      "src": "src/support/desktop-support.ts",
+      "mirror": "bdd/src/support/desktop-support.feature"
+    },
+    {
+      "src": "src/support/dialog-recipes.ts",
+      "mirror": "bdd/src/support/dialog-recipes.feature"
+    },
+    {
+      "src": "src/support/dialog-runner.ts",
+      "mirror": "bdd/src/support/dialog-runner.feature"
+    },
+    {
+      "src": "src/support/support-audit.ts",
+      "mirror": "bdd/src/support/support-audit.feature"
+    },
+    {
+      "src": "src/support/support-notice.ts",
+      "mirror": "bdd/src/support/support-notice.feature"
+    },
+    {
+      "src": "src/tab-report.ts",
+      "mirror": "bdd/src/tab-report.feature"
+    },
+    {
+      "src": "src/toolGate.ts",
+      "mirror": "bdd/src/toolGate.feature"
+    },
+    {
+      "src": "src/toolKinds.ts",
+      "mirror": "bdd/src/toolKinds.feature"
+    },
+    {
+      "src": "src/toolSink.ts",
+      "mirror": "bdd/src/toolSink.feature"
+    },
+    {
+      "src": "src/toolTiers.ts",
+      "mirror": "bdd/src/toolTiers.feature"
+    },
+    {
+      "src": "src/tui-command.ts",
+      "mirror": "bdd/src/tui-command.feature"
+    },
+    {
+      "src": "src/types.ts",
+      "mirror": "bdd/src/types.feature"
+    },
+    {
+      "src": "src/util.ts",
+      "mirror": "bdd/src/util.feature"
+    },
+    {
+      "src": "src/vault-tool.ts",
+      "mirror": "bdd/src/vault-tool.feature"
+    },
+    {
+      "src": "src/worker/capture-cdp.ts",
+      "mirror": "bdd/src/worker/capture-cdp.feature"
+    },
+    {
+      "src": "src/worker/capture-ffmpeg.ts",
+      "mirror": "bdd/src/worker/capture-ffmpeg.feature"
+    },
+    {
+      "src": "src/worker/capture-manager.ts",
+      "mirror": "bdd/src/worker/capture-manager.feature"
+    },
+    {
+      "src": "src/worker/capture-platform.ts",
+      "mirror": "bdd/src/worker/capture-platform.feature"
+    },
+    {
+      "src": "src/worker/cdp-cast-worker.ts",
+      "mirror": "bdd/src/worker/cdp-cast-worker.feature"
+    },
+    {
+      "src": "src/worker/cdp-client.ts",
+      "mirror": "bdd/src/worker/cdp-client.feature"
+    },
+    {
+      "src": "src/worker/endpoint-authority.ts",
+      "mirror": "bdd/src/worker/endpoint-authority.feature"
+    },
+    {
+      "src": "src/worker/human-check.ts",
+      "mirror": "bdd/src/worker/human-check.feature"
+    },
+    {
+      "src": "src/worker/mp4-fragments.ts",
+      "mirror": "bdd/src/worker/mp4-fragments.feature"
+    },
+    {
+      "src": "src/worker/page-info.ts",
+      "mirror": "bdd/src/worker/page-info.feature"
+    },
+    {
+      "src": "src/worker/pick-channel.ts",
+      "mirror": "bdd/src/worker/pick-channel.feature"
+    },
+    {
+      "src": "src/worker/pick-contract.ts",
+      "mirror": "bdd/src/worker/pick-contract.feature"
+    },
+    {
+      "src": "src/worker/pick-result-schema.ts",
+      "mirror": "bdd/src/worker/pick-result-schema.feature"
+    },
+    {
+      "src": "src/worker/pick-ui.ts",
+      "mirror": "bdd/src/worker/pick-ui.feature"
+    },
+    {
+      "src": "src/worker/window-size.ts",
+      "mirror": "bdd/src/worker/window-size.feature"
+    }
+  ]
+}
