@@ -9,7 +9,7 @@
 // It also pins the ONE property the half-fill promised: the result carries the id, and the id is the one
 // the document is written under. Add a field to `PickElement` without adding a row and this is red.
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import {
   PICK_DESKTOP_PARITY,
@@ -20,9 +20,16 @@ import {
   pickSchemaReference,
 } from '../src/worker/pick-result-schema.ts'
 
-const doc = (rel: string) => readFileSync(fileURLToPath(new URL(`../${rel}`, import.meta.url)), 'utf8')
+const docPath = (rel: string) => fileURLToPath(new URL(`../${rel}`, import.meta.url))
+const doc = (rel: string) => readFileSync(docPath(rel), 'utf8')
 const PICK_DOC = doc(PICK_RESULT_SCHEMA_DOC)
-const DESKTOP_DOC = doc('../dsh-windows-parallel-mcp/docs/handoff-contract.md')
+// The desktop side of the parity table lives in a SIBLING checkout
+// (`mine-dsh-plugins/dsh-windows-parallel-mcp`). A single-repo CI run has no sibling,
+// so that half of the check is skipped there (vitest reports it, it is not silent);
+// the pick-doc half still runs everywhere.
+const DESKTOP_DOC_PATH = docPath('../dsh-windows-parallel-mcp/docs/handoff-contract.md')
+const HAS_DESKTOP_DOC = existsSync(DESKTOP_DOC_PATH)
+const DESKTOP_DOC = HAS_DESKTOP_DOC ? readFileSync(DESKTOP_DOC_PATH, 'utf8') : ''
 const PICK_CHANNEL = doc('src/worker/pick-channel.ts')
 
 /** The first cell of every markdown table row, unbackticked. */
@@ -90,7 +97,7 @@ describe('the failure table', () => {
 // the code spans stripped. Comparing raw text would fail on a cosmetic edit and pass on a real rename.
 const plain = (text: string) => text.replace(/`/g, '')
 
-describe('the parity table (G-16)', () => {
+describe.skipIf(!HAS_DESKTOP_DOC)('the parity table (G-16)', () => {
   it('every counterpart named in the code appears in BOTH documents', () => {
     for (const row of PICK_DESKTOP_PARITY) {
       expect(plain(PICK_DOC), `browser doc is missing ${row.desktop}`).toContain(row.desktop)

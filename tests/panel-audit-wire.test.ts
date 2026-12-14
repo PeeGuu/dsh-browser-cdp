@@ -25,17 +25,24 @@ import { initCastServer, EGO_CLOSE_ROUTE, EGO_INPUT_ROUTE } from '../src/cast-se
 // somewhere that can never hold one so a live worker cannot answer for the test.
 process.env.EGO_LINUX_STATE_DIR = join(tmpdir(), `bcdp-panel-audit-state-${Date.now()}`)
 
-const ORIGINAL_HOME = process.env.USERPROFILE
+// The audit root is resolved as `HOME || USERPROFILE || homedir()` (src/cast-server.ts),
+// so BOTH variables have to move: on a Linux CI runner `HOME` is already set and
+// wins over USERPROFILE, which is why pointing USERPROFILE alone left the log in the
+// runner's real home and made every read below ENOENT.
+const ORIGINAL = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE }
 let home = ''
 
 beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), 'bcdp-panel-audit-'))
   process.env.USERPROFILE = home
+  process.env.HOME = home
 })
 
 afterEach(() => {
-  if (ORIGINAL_HOME === undefined) delete process.env.USERPROFILE
-  else process.env.USERPROFILE = ORIGINAL_HOME
+  for (const [key, original] of Object.entries(ORIGINAL) as Array<['HOME' | 'USERPROFILE', string | undefined]>) {
+    if (original === undefined) delete process.env[key]
+    else process.env[key] = original
+  }
 })
 
 function auditLines(): Array<Record<string, unknown>> {
@@ -235,6 +242,7 @@ describe('a failed write degrades honestly', () => {
     mkdirSync(home, { recursive: true })
     writeFileSync(blocker, 'x')
     process.env.USERPROFILE = blocker
+    process.env.HOME = blocker
 
     const h = mount({ closeCliTab: async () => ({ ok: true, reason: 'closed' }) })
     const res = new MockRes()
