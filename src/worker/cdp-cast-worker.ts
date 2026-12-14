@@ -868,7 +868,7 @@ async function main(): Promise<void> {
             chromeFrameCache.set(targetId, cf)
           }
           const cur = cf.viewport
-          let width = typeof body.width === 'number' && Number.isFinite(body.width) ? body.width : (typeof body.delta === 'number' && Number.isFinite(body.delta) ? widthWithDelta(cur.width, body.delta) : cur.width)
+          const width = typeof body.width === 'number' && Number.isFinite(body.width) ? body.width : (typeof body.delta === 'number' && Number.isFinite(body.delta) ? widthWithDelta(cur.width, body.delta) : cur.width)
           let height = typeof body.height === 'number' && Number.isFinite(body.height) ? body.height : (typeof body.dy === 'number' && Number.isFinite(body.dy) ? cur.height + body.dy : cur.height)
           if (typeof body.aspect === 'string' && body.aspect !== '') height = aspectHeight(width, body.aspect, height)
           const clamped = clampViewportSize(width, height)

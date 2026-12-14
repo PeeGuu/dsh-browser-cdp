@@ -109,7 +109,7 @@ describe('proxy block: list editor', () => {
 
   it('keeps the user draft while committing (draft is not back-filled)', () => {
     const block = proxyBlock()
-    expect(block).toContain("var draftState = React.useState('')")
+    expect(block).toMatch(/(?:var|const|let) draftState = React\.useState\(''\)/)
     expect(block).not.toMatch(/useEffect\(function \(\) \{ setEntry/)
     expect(block).toContain("setEntry('')")
   })

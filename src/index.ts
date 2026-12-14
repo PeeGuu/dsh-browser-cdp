@@ -4396,7 +4396,7 @@ bridge.onChange(() => { /* volatile reads happen inside whenFor/gatePolicy */ })
   const tabbitFramePathFor = (tabId: number | string): string =>
     join(tmpdir(), `dsh-browser-cdp-frame-${process.pid}-${String(tabId)}.jpg`)
   /** Round-robin cursor: superseded by _tabbitFrameCovered (kept for the 仅激活 path). */
-  let tabbitFrameRR = 0
+  const tabbitFrameRR = 0
   /** tabId → last successful capture. Drives coverage (oldest-first) in 全模式. */
   const _tabbitFrameCovered = new Map<number, number>()
   /** 上一份非空的 tab 清单：瞬时拉不到列表时用它撑住面板，避免退到合成单行。 */
