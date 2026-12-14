@@ -57,7 +57,7 @@ import { installSettingsAuto, registerSettingsBridge } from './settings.ts'
 import { judgeConfigured, tierOfTool, tierOpen, toolAllowed, unknownTieredTools, type TierPolicy } from './toolTiers.ts'
 import { kindSupportsTool } from './toolKinds.ts'
 import { ALLOW_ENTRY, anyUnlocked, createGateState, depthOfSession, describeGate, gateAllows, hostScopedRegistries, hostSupportsWhen, namesAtDepth, pruneSessions, pulseSession, type GateAgent, type GatePolicy } from './toolGate.ts'
-import { createToolSink, safeAgents, type SinkCtx, type ToolSink } from './toolSink.ts'
+import { createToolSink, pulseAgent, safeAgents, type SinkCtx, type ToolSink } from './toolSink.ts'
 import { getSharedFfmpegInstallationManager } from './ffmpeg-installation.ts'
 import { SENTINEL, j, str, num, bool, readAll, SAFE_FN, safeEvalWrap } from './util.ts'
 import { mintSnapId, remember as rememberGeneration, isKnown as isKnownSnapId, previousGeneration, deltaBetween, renderDelta } from './ref-generations.ts'
@@ -1990,7 +1990,11 @@ export const DIALOG_WEDGED_HINT =
 
 /** 常驻级工具看到的工具分级视图（活动脉—+ 活动—+ 当前注入面）—*/
 interface TierView {
-  pulse: (sessionId?: string) => void
+  /**
+   * Advance this session's unlock depth and, on registry hosts, rewrite the
+   * calling Agent's visible set. `agent` is `exec.agent` from the tool call.
+   */
+  pulse: (sessionId?: string, agent?: unknown) => void
   active: () => boolean
   surface: () => { live: string[]; sealed: string[] }
   /** doctor 的会话行：mode / 会话数 / 各自深度 / 子代理白名单。 */
@@ -3694,14 +3698,17 @@ export function apply(ctx: EgoContext, config: RawConfig = {}): void {
    * 一次活动脉冲：只推进**该会话**的解锁深度。没有 sessionId 的调用（全局 / 后台）
    * 不改变任何会话的深度——否则一次全局调用会把所有人一起解锁。
    */
-  const pulseActivity = (sessionId?: string): void => {
-    pulseSession(gateState, sessionId)
+  const pulseActivity = (sessionId?: string, callingAgent?: unknown): void => {
+    const depth = pulseSession(gateState, sessionId)
     // B 路径：解锁之后必须把这一个 agent 的面放出来，否则 set() 停在旧名单上。
     // 没有 sessionId 的调用（全局 / 后台）**不**同步——与 pulseSession 语义一致。
     if (sink.mode !== 'registry') return
     if (typeof sessionId !== 'string' || sessionId === '') return
-    const agent = agentsOf()?.get?.(sessionId)
-    if (agent !== undefined) sink.sync(agent, namesFor(depthOfSession(gateState, sessionId)))
+    // `ctx.agents` 未 inject 时读一下就抛（safeAgents 吞掉），只靠它查会把每次
+    // pulse 变成静默空转：0.3 上模型永远只看得见 bcdp_help。调用方自带的
+    // exec.agent 才是可靠来源，服务查询只作无 agent 调用的兜底。
+    const agent = pulseAgent(callingAgent, sessionId, agentsOf())
+    if (agent !== undefined) sink.sync(agent, namesFor(depth))
   }
   // markEgoToolCall 带着 sessionId 触发活动监听器。
   {
@@ -5236,7 +5243,9 @@ function registerEgoStatus(ctx: EgoContext, cfg: EgoRuntimeConfig, reg: (tool: T
         // Per-session pulse: pass callingSessionId so sessionScopedPulse can
         // advance only this session's depth. Falls back to process-level when
         // sessionId is undefined (non-agent caller or feature off).
-        tiers.pulse(callingSessionId(exec))
+        // exec.agent rides along so registry hosts can rewrite this Agent's face
+        // without reading the (uninjectable) agents service.
+        tiers.pulse(callingSessionId(exec), exec.agent)
         // Seed the session slot like every structured tool does: without this, a
         // fresh host whose FIRST call is bcdp_status leaves the tracker on the
         // global slot, so the ego-cli frame poller's lastActiveSpace() is null
@@ -6984,7 +6993,7 @@ function registerHelpAndDoctor(ctx: EgoContext, cfg: EgoRuntimeConfig, reg: (too
       timeoutMs: 10_000,
       execute: async (args: Record<string, unknown>, exec: ToolExec) => {
         // 常驻入口：调用即 pulse，推进解锁批次（幂等）；help 本身零副作用。
-        tiers.pulse(callingSessionId(exec))
+        tiers.pulse(callingSessionId(exec), exec.agent)
         // 运行态：模型第一步就要知道“在哪条通道 / 哪个空间 / 工具面铺开到哪”。
         const surface = tiers.surface()
         const backend = resolveEffectiveLink(cfg.links, cfg.activeTargetId)?.link.kind ?? 'none'
@@ -7025,7 +7034,7 @@ function registerHelpAndDoctor(ctx: EgoContext, cfg: EgoRuntimeConfig, reg: (too
       timeoutMs: 25_000,
       execute: async (_args: Record<string, unknown>, exec: ToolExec) => {
         // doctor 同样视为一次浏览器活动，推进批次深度。
-        tiers.pulse(callingSessionId(exec))
+        tiers.pulse(callingSessionId(exec), exec.agent)
         // Same session seeding as bcdp_status: a diagnostics-first host must not
         // leave the frame poller observing the global/null slot.
         cfg.spaceTracker.setCurrentSession(callingSessionId(exec), resolveEffectiveLink(cfg.links, cfg.activeTargetId)?.link.id ?? '')
@@ -8030,4 +8039,3 @@ function registerHelpAndDoctor(ctx: EgoContext, cfg: EgoRuntimeConfig, reg: (too
     } as unknown as DefineToolOpts),
   )
 }
-
