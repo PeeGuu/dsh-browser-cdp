@@ -756,6 +756,11 @@ const inject = ['slots', 'locale', 'connection', 'sessions', 'conversation']
 }
 #dsh-ego-panel.dsh-ego-panel-open { opacity: 1; pointer-events: auto; transform: none; }
 #dsh-ego-panel[hidden] { display: none; }
+/* [hidden] must beat the chrome's own flex display. The preset row and the
+   live action pill both carry the attribute plus a display:inline-flex, so
+   without this rule the attribute is inert: the row renders forever and the
+   pill's 4s hide timer does nothing (upstream #37). */
+#dsh-ego-panel [hidden] { display: none !important; }
 #dsh-ego-panel.open-drawer { width: 640px; }
 
 /* FAB press / open feedback */
@@ -906,7 +911,8 @@ const inject = ['slots', 'locale', 'connection', 'sessions', 'conversation']
 .dsh-ego-liveview { display:flex; flex-direction:column; gap:9px; min-height:60px;
   overflow:hidden; /* clips the zoomed image so it doesn't bleed outside */ }
 .dsh-ego-livebadge { font-size:11px; color:#86868b; letter-spacing:.3px;
-  display:flex; align-items:center; gap:6px; }
+  display:flex; align-items:center; gap:6px; flex-wrap:wrap; row-gap:5px;
+  min-width:0; }
 /* Stale-frame honesty pill: shown only while the capture pipeline is stalled,
    so a frozen picture never reads as live. Amber, not red — the session is
    still usable, the observation feed is just behind. */
@@ -924,13 +930,15 @@ const inject = ['slots', 'locale', 'connection', 'sessions', 'conversation']
   border:1px solid rgba(255,255,255,.12); border-radius:7px;
   cursor:pointer; font-size:11px; padding:3px 9px;
   display:inline-flex; align-items:center; gap:4px;
+  flex:none; white-space:nowrap; max-width:100%;
   transition: background .15s ease;
 }
 .dsh-ego-back:hover { background: rgba(255,255,255,.2); }
 .dsh-ego-back.dsh-ego-pick-on { background: rgba(56,189,248,.3); color: #7dd3fc; }
 .dsh-ego-back.on { background: rgba(217,119,87,.45); border-color: rgba(217,119,87,.7); }
 .dsh-ego-presets {
-  display:inline-flex; gap:3px; padding:3px; border-radius:7px;
+  display:inline-flex; flex-wrap:wrap; gap:3px; padding:3px; border-radius:7px;
+  max-width:100%;
   background: rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.12);
 }
 .dsh-ego-preset-item {
@@ -2171,7 +2179,7 @@ h('button', { type: 'button', disabled: !writable || isFull(links) || hasCliLink
 				panel.innerHTML = `
 					<div id="dsh-ego-head">
 						<span class="dsh-ego-grip" title="${wt('dragHint')}">${ICON_GRIP}</span>
-						<span id="dsh-ego-title">${ICON_GLOBE}<span style="margin-left:6px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${wt('title')}</span><span id="dsh-ego-ver" style="margin-left:6px;font-size:10px;opacity:.5;flex-shrink:0;">v${CLIENT_BUILD}</span><span id="dsh-ego-action" hidden style="margin-left:8px;flex-shrink:0;display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:10.5px;background:rgba(77,107,254,.14);color:var(--dsw-alias-label-primary,#4d6bfe);border:1px solid rgba(77,107,254,.32);"></span></span>
+						<span id="dsh-ego-title">${ICON_GLOBE}<span id="dsh-ego-title-label" style="margin-left:6px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${wt('title')}</span><span id="dsh-ego-ver" style="margin-left:6px;font-size:10px;opacity:.5;flex-shrink:0;">v${CLIENT_BUILD}</span><span id="dsh-ego-action" hidden style="margin-left:8px;flex-shrink:0;display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:10.5px;background:rgba(77,107,254,.14);color:var(--dsw-alias-label-primary,#4d6bfe);border:1px solid rgba(77,107,254,.32);"></span></span>
 						<button id="dsh-ego-refresh" class="dsh-ego-iconbtn" title="${wt('refresh')}">${ICON_REFRESH}</button>
 						<button id="dsh-ego-historybtn" class="dsh-ego-iconbtn off" title="${wt('historyShow')}">${ICON_CLOCK}</button>
 						<button id="dsh-ego-close" class="dsh-ego-iconbtn" title="${wt('settingsHide')}">${ICON_CLOSE}</button>
@@ -2303,10 +2311,10 @@ h('button', { type: 'button', disabled: !writable || isFull(links) || hasCliLink
 				bindGuideDismiss('login', loginEl)
 				bindGuideDismiss('captcha', captchaEl)
 
-				// Title keeps a leading globe icon; update only the trailing label
-				// text so the icon is never wiped by a textContent reassignment.
+				// Title keeps a leading globe icon; update only the label span by id, so
+				// the icon survives and the live action pill is never overwritten.
 				const setTitle = (text: any) => {
-					const label = titleEl.querySelector('span:last-child')
+					const label = titleEl.querySelector('#dsh-ego-title-label')
 					if (label) label.textContent = text
 				}
 
@@ -3533,7 +3541,12 @@ h('button', { type: 'button', disabled: !writable || isFull(links) || hasCliLink
 				 *  the top edge), clamped inside the viewport. */
 				const snapPanelToFab = () => {
 					const vw = window.innerWidth, vh = window.innerHeight
-					const pw = panel.classList.contains('open-drawer') ? 640 : PANEL_W
+					// Real box width, not the constant: the drawer variant is 640px and a
+					// future resizable panel would move too. offsetWidth reads 0 while the
+					// panel is hidden, so the constant stays as the fallback.
+					const pw = panel.offsetWidth > 0
+						? panel.offsetWidth
+						: (panel.classList.contains('open-drawer') ? 640 : PANEL_W)
 					const ph = panel.offsetHeight > 0 ? panel.offsetHeight : Math.min(Math.round(vh * 0.7), 520)
 					// Panel's right edge hugs the ball's left edge.
 					let px = pos.x + FAB_W - pw
