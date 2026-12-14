@@ -58,8 +58,6 @@ interface ConnectionTrust {
 let attachWsUrl: string | null = null
 /** Engine of the attached endpoint, published next to it. */
 let attachEngine: 'chrome' | 'lightpanda' | 'tabbit' | 'obscura' | 'moli' | 'unknown' | null = null
-/** Logger captured in initCastServer so module-level helpers can report. */
-let castLogger: { info?: (message: string) => void; warn?: (message: string) => void } | undefined
 /**
  * The active ego-cli frame poller, published by initCastServer so the tool-side
  * doctor can report the current frame source without threading the instance
@@ -124,7 +122,6 @@ export async function recycleWorker(reason: string): Promise<boolean> {
       return false
     }
   }
-  castLogger?.info?.(`recycled cast worker (pid ${state.pid}) because ${reason}`)
   return true
 }
 
@@ -716,7 +713,6 @@ function proxyWorkerVideo(port: number, req: IncomingMessage, res: ServerRespons
   const sourceUrl = new URL(req.url || EGO_VIDEO_ROUTE, 'http://dsh.internal')
   const generation = sourceUrl.searchParams.get('generation')
   const path = `/api/video/stream${generation ? `?generation=${encodeURIComponent(generation)}` : ''}`
-  let upstream: ClientRequest
   let ended = false
   const end = (): void => {
     if (ended) return
@@ -727,7 +723,7 @@ function proxyWorkerVideo(port: number, req: IncomingMessage, res: ServerRespons
       /* ignore */
     }
   }
-  upstream = request({ host: '127.0.0.1', port, path, method: 'GET', headers: { accept: 'video/mp4' } }, (upRes: IncomingMessage) => {
+  const upstream: ClientRequest = request({ host: '127.0.0.1', port, path, method: 'GET', headers: { accept: 'video/mp4' } }, (upRes: IncomingMessage) => {
     res.writeHead(upRes.statusCode || 502, {
       'content-type': upRes.headers['content-type'] || 'application/octet-stream',
       'cache-control': 'no-store',

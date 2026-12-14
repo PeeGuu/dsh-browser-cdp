@@ -3058,7 +3058,7 @@ async function tryTabbitExecute(
         if (typeof d?.path !== 'string') {
           return { ok: false, text: `bcdp_screenshot: receipt carried no path (status=${receipt.status}, data=${JSON.stringify(d ?? null).slice(0, 160)})` }
         }
-        let base64 = ''
+        let base64: string
         try {
           base64 = readFileSync(d.path).toString('base64')
         } catch (err) {
@@ -4003,7 +4003,7 @@ export function apply(ctx: EgoContext, config: RawConfig = {}): void {
             | { describe?: () => unknown; update?: (ns: string, patch: unknown, revision: number) => unknown }
             | undefined
           if (typeof settings?.update !== 'function') return { ok: false, reason: '宿主不提供 settings.update' }
-          let raw: unknown = []
+          let raw: unknown
           try { raw = settings.describe?.() ?? [] } catch { raw = [] }
           const list = Array.isArray(raw) ? raw : ((raw as { namespaces?: unknown[] } | null)?.namespaces ?? [])
           const hit = (list as Array<{ ns?: string; revision?: number }>).find((entry) => entry.ns === 'dsh-browser-cdp')
@@ -4337,7 +4337,7 @@ bridge.onChange(() => { /* volatile reads happen inside whenFor/gatePolicy */ })
     // Opportunistic: the queue drops this tick when a tool call (or a frame
     // capture) already owns the lane, which is why the old in-flight flag and
     // the `egoLockBusy()` peek are gone — they only made the race smaller.
-    let result: Awaited<ReturnType<typeof tabbitListTabs>> | null = null
+    let result: Awaited<ReturnType<typeof tabbitListTabs>> | null
     try {
       result = await backendQueue.latest({
         key: BACKEND_LANE,
@@ -4817,7 +4817,7 @@ bridge.onChange(() => { /* volatile reads happen inside whenFor/gatePolicy */ })
           const watchdog = setTimeout(release, CLOSE_INFLIGHT_MAX_MS)
           let state = ''
           let closer = CLOSE_SCRATCH_TASK
-          let owner = ''
+          let owner: string
           try {
             const inv = await withDeadline(tabbitListTabs(ctx.subprocess, cli.cliPath, TABBIT_PANEL_TASK), 3000, null)
             state = String(inv?.tabs.find((t) => t.tabId === tabId)?.state ?? '')
@@ -4931,7 +4931,7 @@ bridge.onChange(() => { /* volatile reads happen inside whenFor/gatePolicy */ })
                 ? `const cdp = await page.context().newCDPSession(page); await cdp.send('Page.navigate', { url: ${JSON.stringify(url)} }); return { ok: true, url: ${JSON.stringify(url)} };`
                 : `const cdp = await page.context().newCDPSession(page); await cdp.send('Page.reload', { ignoreCache: false }); return { ok: true, url: page.url() };`)
             : `await page.bringToFront(); return { ok: true };`
-          let receiptOut: Awaited<ReturnType<typeof runTabbitSnippet>>['receipt'] | null = null
+          let receiptOut: Awaited<ReturnType<typeof runTabbitSnippet>>['receipt'] | null
           try {
             const ran = await runTabbitSnippet(ctx.subprocess, script, {
               cliPath: cli.cliPath,
@@ -5046,7 +5046,7 @@ bridge.onChange(() => { /* volatile reads happen inside whenFor/gatePolicy */ })
           const reaperLink = effectiveChannel(cfg).effective?.link
           if (runtimeOfLink(reaperLink)?.ownsUserBrowser === true) {
             reapedFor = last
-            ctx.logger?.info?.(`dsh-browser-cdp: idle reaper skipped: ${reaperLink?.kind} owns the user\'s browser (never --stop it)`)
+            ctx.logger?.info?.(`dsh-browser-cdp: idle reaper skipped: ${reaperLink?.kind} owns the user's browser (never --stop it)`)
             return
           }
           // T2.14 — a locally launched managed browser reaps by pid, not CLI.

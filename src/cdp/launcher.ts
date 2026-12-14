@@ -908,7 +908,7 @@ export async function launchLocalBrowser(
     })
   }
 
-  let pid = 0
+  let pid: number
   try {
     pid = ioImpl.spawn(spawnBin, args as string[], spawnEnv).pid
   } catch (error) {
@@ -1017,7 +1017,7 @@ export async function launchObscuraServe(
   const args = buildObscuraServeArgs({ port, stealth: options.stealth, storageDir, readyFile, extra: options.extraArgs, fontDir: options.fontDir })
   ioImpl.removeFile(readyFile)
 
-  let pid = 0
+  let pid: number
   try {
     pid = ioImpl.spawn(bin, args).pid
   } catch (error) {
@@ -1118,7 +1118,7 @@ export async function launchMoliServe(
   const port = await ioImpl.makePort()
   const args = buildMoliServeArgs({ port, profileDir: storageDir, layout, extra: options.extraArgs })
 
-  let pid = 0
+  let pid: number
   try {
     pid = ioImpl.spawn(bin, args).pid
   } catch (error) {

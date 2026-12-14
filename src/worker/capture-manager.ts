@@ -207,8 +207,7 @@ export class CaptureManager {
         const generation = this.generation
         const fallbackReason = backendName === 'cdp' ? this.getConfig().ffmpegFallbackReason : null
         this.#setStatus({ backend: backendName, state: 'starting', targetId: effective[0] ?? null, generation, code: fallbackReason ? 'ffmpeg-fallback-cdp' : null, message: fallbackReason || null })
-        let candidate: CaptureBackend
-        candidate = factory({ generation, onStatus: (status) => {
+        const candidate: CaptureBackend = factory({ generation, onStatus: (status) => {
           if (this.backend !== candidate || this.generation !== generation) return
           this.#setStatus({ ...status, generation })
         } })
@@ -256,11 +255,6 @@ export class CaptureManager {
     // Diff path changed the set without going through #setStatus: publish the
     // new focus so status().targetId / targetIds reflect the derived set.
     this.#setStatus({ targetId: this.targetId, targetIds: this.backend.targetIds?.() ?? effective })
-  }
-
-  async #activate(backendName: string, targetId: string, force = false): Promise<void> {
-    if (!force && this.backend && this.backendName === backendName && this.targetId === targetId) return
-    await this.#ensureWatched(backendName, [targetId])
   }
 
   async #stopBackend(reason = 'stopped'): Promise<void> {

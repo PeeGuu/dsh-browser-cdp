@@ -106,7 +106,7 @@ function stateRecord(raw: Record<string, unknown> | null, source: 'state' | 'lau
 export function envCandidate(env: Record<string, string | undefined>): Candidate | null {
   const raw = env.EGO_LINUX_CDP_URL
   if (!raw) return null
-  let parsed: URL | null = null
+  let parsed: URL | null
   try { parsed = new URL(raw) } catch { parsed = null }
   if (parsed === null || !isLoopbackHost(parsed.hostname)) {
     // Remote (or unparseable) env: the ws URL itself is the authority.
