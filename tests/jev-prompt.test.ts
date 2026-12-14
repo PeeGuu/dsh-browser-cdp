@@ -120,7 +120,7 @@ describe('jev prompt · the frame section speaks in numbers only', () => {
     expect(state).toContain('2. link "Help" [nav]')
     expect(state).toContain('3. textbox "Email" [form]')
     // No CSS/XPath surface anywhere in the prompt.
-    expect(state).not.toMatch(/[>#.]\w+\s*[\[{]/)
+    expect(state).not.toMatch(/[>#.]\w+\s*[[{]/)
     expect(state).not.toContain('document.querySelector')
   })
 

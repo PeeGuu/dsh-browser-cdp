@@ -37,7 +37,7 @@ function fakeCdp(targets: TargetInfo[]) {
 }
 
 async function listTabIds(targets: TargetInfo[], scope: unknown): Promise<string[]> {
-  // @ts-ignore — runtime .mjs is excluded from tsconfig
+  // @ts-expect-error — runtime .mjs is excluded from tsconfig
   const { createTabsApi } = await import("../runtime/ego-linux/src/tabs.mjs");
   const api = createTabsApi(fakeCdp(targets) as never, {
     // port left unset so mruOrder() does not reach for the DevTools endpoint.
@@ -115,7 +115,7 @@ describe("listTabs scoping in a context-less space", () => {
       page("T1", "https://a.example/"),
       page("P1", "https://b.example/", { openerId: "T1" }),
     ];
-    // @ts-ignore — runtime .mjs is excluded from tsconfig
+    // @ts-expect-error — runtime .mjs is excluded from tsconfig
     const { createTabsApi } = await import("../runtime/ego-linux/src/tabs.mjs");
     const api = createTabsApi(fakeCdp(targets) as never, {
       getScope: async () => contextless(["T1"]) as never,

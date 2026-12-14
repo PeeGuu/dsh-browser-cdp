@@ -8,7 +8,7 @@ describe("cast server worker proxy", () => {
 
   beforeAll(async () => {
     server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
-      for await (const _chunk of req) {}
+      for await (const _chunk of req) { /* drain the body */ }
       const payload = JSON.stringify({ ok: false, code: "capture-target-stale" });
       res.writeHead(409, { "content-type": "application/json", "content-length": Buffer.byteLength(payload) });
       res.end(payload);

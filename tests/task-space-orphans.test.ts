@@ -31,7 +31,7 @@ async function sweep(
   seenAt: Record<string, number>,
   at: number,
 ) {
-  // @ts-ignore — runtime .mjs is excluded from tsconfig
+  // @ts-expect-error — runtime .mjs is excluded from tsconfig
   const { selectOrphans } = await import("../runtime/ego-linux/src/task-spaces.mjs");
   return selectOrphans(targets as never, spaces as never, seenAt, at, GRACE) as {
     orphans: string[];
