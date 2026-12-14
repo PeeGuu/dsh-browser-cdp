@@ -21,7 +21,7 @@ import type { EgoContext, RegisterRouteOptions, ResolvedConfig, WebServerLike } 
 import type { SettingsBridge } from './settings.ts'
 import type { FfmpegInstallationManager, FfmpegStatus } from './ffmpeg-installation.ts'
 import type { LoginImportOptions, LoginImportReport } from './login-import.ts'
-import { EGO_LINUX_CDP_URL, EGO_CLI_KIND, TABBIT_CLI_KIND, resolveEffectiveLink } from './cdp-targets.ts'
+import { EGO_LINUX_CDP_URL, resolveEffectiveLink } from './cdp-targets.ts'
 import { runtimeOfLink } from './runtime/backend-runtime.ts'
 import { BCDP_CDP_ENGINE } from './cdp/capabilities.ts'
 import { snapshotStats } from './runtime/stats.ts'
@@ -110,7 +110,7 @@ export function getAttachEngine(): 'chrome' | 'lightpanda' | 'tabbit' | 'obscura
  * never a name-matched sweep, which previously took out the DSH subprocess
  * runner along with our own tree (issues #34 defect 2 / #40).
  */
-export async function recycleWorker(reason: string): Promise<boolean> {
+export async function recycleWorker(_reason: string): Promise<boolean> {
   const state = await knownWorkerState()
   if (state.pid === null || !isProcessAlive(state.pid)) return false
   try {
@@ -1348,7 +1348,7 @@ export function initCastServer(
   // Worker channels: activating the tab is what makes the screencast produce a
   // frame for it, so switch there and report `deferred`. CLI channels: the host
   // runs a single capture for that tab id.
-  const disposeCapture = server.register({
+  server.register({
     kind: 'exact',
     path: EGO_CAPTURE_ROUTE,
     handler: async (reqRaw: unknown, resRaw: unknown) => {
@@ -1372,7 +1372,7 @@ export function initCastServer(
   })
 
   // POST /api/bcdp/sync — panel ⟳: pull the active object in without a tool call.
-  const disposeSync = server.register({
+  server.register({
     kind: 'exact',
     path: EGO_SYNC_ROUTE,
     handler: async (_req: unknown, resRaw: unknown) => {
@@ -1387,7 +1387,7 @@ export function initCastServer(
   })
 
   // POST /api/bcdp/hello — the panel reports which client build it is running.
-  const disposeHello = server.register({
+  server.register({
     kind: 'exact',
     path: EGO_HELLO_ROUTE,
     handler: async (reqRaw: unknown, resRaw: unknown) => {

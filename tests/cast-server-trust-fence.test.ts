@@ -109,7 +109,7 @@ describe("cast-server trust fence asks the host connection service (#21)", () =>
   it("picks the host service up when it mounts after this plugin", async () => {
     // Load order must not freeze the legacy path: ctx.get answers undefined
     // until the connection plugin exists, so the lookup is per-request.
-    let host: unknown
+    let host: unknown = undefined
     const h = mount(() => host)
     const before = new MockRes()
     await h[EGO_SPACES_ROUTE](ANON, before)

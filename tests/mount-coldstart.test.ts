@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { EgoContext } from "../src/types.ts";
 import { apply } from '../src/index.ts'
 
 /**
@@ -19,7 +20,7 @@ const mountEgoCli = (over: Record<string, unknown> = {}) => {
   const spawns: string[][] = []
   const teardown: Array<() => void> = []
   const handles = new Map<string, any>()
-  const ctx: any = {
+  const ctx = {
     tools: {
       register: (tool: { name?: string }) => {
         if (typeof tool?.name === 'string') handles.set(tool.name, tool)
@@ -48,7 +49,7 @@ const mountEgoCli = (over: Record<string, unknown> = {}) => {
       } catch { /* headless host: a sub-module may not mount */ }
     },
     logger: { info() {}, warn() {}, error() {} },
-  }
+  } as unknown as EgoContext
   apply(ctx, {
     links: [{ id: 'cli', kind: 'ego-cli', label: 'ego', enabled: true, cliPath: '' }],
     activeTargetId: 'cli',

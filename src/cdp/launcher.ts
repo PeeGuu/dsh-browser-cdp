@@ -123,7 +123,6 @@ export function windowsEnvChromeCandidates(env: Record<string, string | undefine
   const pf = env.ProgramFiles
   const pfx86 = env['ProgramFiles(x86)']
   const local = env.LOCALAPPDATA
-  const base = local || `${env.USERPROFILE || env.HOME || ''}\\AppData\\Local`
   const b = (p: string | undefined): string | undefined => (p ? p.replace(/\\+$/, '') : p)
   return [
     b(pf) + '\\Google\\Chrome\\Application\\chrome.exe',

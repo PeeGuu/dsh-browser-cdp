@@ -36,7 +36,7 @@ async function startSocks(behaviour: 'ok' | 'needAuth' | 'rejectAll' | 'refuse' 
     if (behaviour === 'silent') return
     socket.on('error', () => { /* the probe aborts sockets on purpose */ })
     let stage: 'greeting' | 'auth' | 'connect' = 'greeting'
-    socket.on('data', (chunk) => {
+    socket.on('data', (_chunk) => {
       if (stage === 'greeting') {
         // [0x05, nmethods, ...methods]
         if (behaviour === 'rejectAll') {

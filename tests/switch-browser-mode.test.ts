@@ -14,6 +14,7 @@
  *   - already-in-the-requested-shape is a cheap no-op.
  */
 import { describe, it, expect, afterEach } from "vitest";
+import type { EgoContext } from "../src/types.ts";
 
 import {
   effectiveLocalHeadless,
@@ -46,7 +47,7 @@ const reader = (text: string) => ({ readFrom: () => ({ text, nextOffset: text.le
  */
 function makeHost(respond: (call: { argv: string[]; stdin: string }) => Record<string, unknown> = () => ({ ok: true })) {
   const calls: Array<{ argv: string[]; stdin: string }> = [];
-  const ctx: any = {
+  const ctx = {
     logger: { info() {}, warn() {}, error() {} },
     subprocess: {
       spawn: (req: any) => {
@@ -62,7 +63,7 @@ function makeHost(respond: (call: { argv: string[]; stdin: string }) => Record<s
         };
       },
     },
-  };
+  } as unknown as EgoContext;
   return { ctx, calls };
 }
 

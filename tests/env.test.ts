@@ -29,7 +29,6 @@ describe("resolveEgoEnv (Windows)", () => {
   });
 
   it("sets EGO_LINUX_CHROME to the found binary path (not the wrapper) on Windows", () => {
-    const fakeChrome = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
     const env = resolveEgoEnv(
       {},
       {

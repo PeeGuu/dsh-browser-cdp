@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import type { EgoContext } from "../src/types.ts";
 import { apply } from "../src/index.ts";
 import { SENTINEL } from "../src/util.ts";
 
@@ -17,7 +18,7 @@ const mountCapturing = (config: Record<string, unknown> = {}) => {
   let payload: Record<string, unknown> = { ok: true, captured: true };
   const handles = new Map<string, any>();
   const reader = (text: string) => ({ readFrom: () => ({ text, nextOffset: text.length, lossy: false }) });
-  const ctx: any = {
+  const ctx = {
     tools: {
       register: (tool: any) => {
         handles.set(tool.name, tool);
@@ -38,7 +39,7 @@ const mountCapturing = (config: Record<string, unknown> = {}) => {
     on: () => () => {},
     effect: (fn: () => unknown) => { try { fn(); } catch { /* 替身不为难子模块 */ } },
     logger: { info() {}, warn() {}, error() {} },
-  };
+  } as unknown as EgoContext;
   apply(ctx, config as never);
   const run = async (name: string, args: Record<string, unknown>) => {
     const value = await handles.get(name).execute(args, {});

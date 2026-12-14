@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import type { EgoContext } from "../src/types.ts";
 import { fileURLToPath } from "node:url";
 import { apply } from "../src/index.ts";
 import { defaultAttachCache } from "../src/cdp-targets.ts";
@@ -32,7 +33,7 @@ const mountTabbit = (initialPayload: Record<string, unknown> = { ok: true }) => 
     const when = whens.get(name);
     return when ? when({ agent: ROOT, modelSelection: { provider: "x", model: "y" }, signal: new AbortController().signal }) : true;
   };
-  const ctx: any = {
+  const ctx = {
     tools: {
       // 现代宿主：step 时激活解析器存在 → when 可用。
       resolve: () => ({ dispose() {}, view: () => new Map() }),
@@ -81,7 +82,7 @@ const mountTabbit = (initialPayload: Record<string, unknown> = { ok: true }) => 
       }
     },
     logger: { info() {}, warn() {}, error() {} },
-  };
+  } as unknown as EgoContext;
   apply(ctx, {
     toolInjection: "always",
     links: [{ id: "tb", kind: "tabbit-cli", label: "Tabbit", enabled: true, cliPath: CLI_STANDIN }],

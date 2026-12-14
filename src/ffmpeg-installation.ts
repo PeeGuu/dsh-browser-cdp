@@ -7,7 +7,7 @@ import { isIP } from 'node:net'
 import { dirname, join, normalize, resolve, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { createGunzip } from 'node:zlib'
-import { spawn as nodeSpawn, type ChildProcess, type SpawnOptions } from 'node:child_process'
+import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process'
 import { platformManifest, rewriteGithubUrl } from './ffmpeg-manifest.ts'
 import { probeFfmpeg, type SpawnFn } from './ffmpeg-probe.ts'
 

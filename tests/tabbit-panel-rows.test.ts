@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import type { BrowserLink } from "../src/types.ts";
 import { rowsWithPrimaryActive } from "../src/index.ts";
 import { CLI_FRAME_HOLD_MAX_AGE_MS, cliFrameHoldDue, isCliCaptureChannel } from "../src/cast-server.ts";
 
@@ -51,7 +52,7 @@ describe("rowsWithPrimaryActive", () => {
 describe("isCliCaptureChannel (CDP worker 的通道门禁)", () => {
   // 这个门禁的存在理由：非 CDP 通道上 worker 永远 attach 不上，却会每 ~1s 往同一条
   // SSE 推 `spaces: []`，把 CLI 轮询的真帧抹掉（面板“显示一秒后回空”）。
-  const link = (id: string, kind: string): any => ({ id, kind, label: kind, enabled: true })
+  const link = (id: string, kind: string) => ({ id, kind, label: kind, enabled: true }) as unknown as BrowserLink
 
   it("gates the CDP worker off on the CLI channels", () => {
     expect(isCliCaptureChannel({ links: [link("t1", "tabbit-cli")], activeTargetId: "t1" })).toBe(true)

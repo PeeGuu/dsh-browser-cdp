@@ -38,7 +38,7 @@ import { chromeCandidatesFor } from './cdp/launcher.ts'
 import { importLoginCookies, resolveEgoStateDir } from './login-import.ts'
 import { TOOL_ACTION_LABELS, initCastServer, markEgoToolCall, getLastEgoActivity, onEgoActivity, setAttachEndpoint, recycleWorker, getCliPollStatus, getAttachEndpoint, broadcastCliFrames, broadcastCliSpaces, getCliTrackAll, pushFocus, panelWatcherCount, getWatchCounters } from './cast-server.ts'
 import { CliFramePoller, buildFrameScript, FRAME_SENTINEL } from './cast/cli-frame-poller.ts'
-import { humanizeEnabled, humanizePath, humanizedDragScript, HUMANIZE_ENV } from './cast/trajectory.ts'
+import { humanizeEnabled, humanizePath, humanizedDragScript } from './cast/trajectory.ts'
 import { BROWSER_FETCH_SERVICE_NAME, createBrowserFetchService } from './browser-fetch.ts'
 import { QUICK_SEARCH_SERVICE_NAME, createQuickSearchService } from './quick-search-service.ts'
 import { buildEgoCloseTabScript, buildEgoListTabsScript, buildEgoNavigateScript, buildEgoSwitchTabScript, buildEgoWindowSizeScript, parsePanelResult, type PanelActionOutcome, type PanelActionRunner } from './cast/panel-actions.ts'
@@ -57,11 +57,11 @@ import { Config as ConfigSchema, resolveConfig, judgeSettingsOf, EGO_CLI_BLOCKED
 import { installSettingsAuto, registerSettingsBridge } from './settings.ts'
 import { judgeConfigured, tierOfTool, tierOpen, toolAllowed, unknownTieredTools, type TierPolicy } from './toolTiers.ts'
 import { kindSupportsTool } from './toolKinds.ts'
-import { ALLOW_ENTRY, anyUnlocked, createGateState, depthOfSession, describeGate, gateAllows, hostScopedRegistries, hostSupportsWhen, namesAtDepth, pruneSessions, pulseSession, type GateAgent, type GatePolicy } from './toolGate.ts'
+import { anyUnlocked, createGateState, depthOfSession, describeGate, gateAllows, hostScopedRegistries, hostSupportsWhen, namesAtDepth, pruneSessions, pulseSession, type GateAgent, type GatePolicy } from './toolGate.ts'
 import { createToolSink, safeAgents, type SinkCtx, type ToolSink } from './toolSink.ts'
 import { getSharedFfmpegInstallationManager } from './ffmpeg-installation.ts'
 import { SENTINEL, j, str, num, bool, readAll, SAFE_FN, safeEvalWrap } from './util.ts'
-import { mintSnapId, remember as rememberGeneration, isKnown as isKnownSnapId, previousGeneration, deltaBetween, renderDelta } from './ref-generations.ts'
+import { mintSnapId, remember as rememberGeneration, isKnown as isKnownSnapId, deltaBetween, renderDelta } from './ref-generations.ts'
 import { FAILURE_PROPS, normalizeFailure, withFailureProps } from './errors.ts'
 import { CROSS_LAYER_CONFLICT, CROSS_LAYER_WRITES, crossLayerVerdict, desktopAuditPath, readPeerActivity } from './support/cross-layer.ts'
 import {
@@ -91,7 +91,6 @@ import {
   EGO_CLI_KIND,
   LP_KIND,
   MOLI_KIND,
-  TABBIT_CLI_KIND,
   probeEndpoint,
 } from './cdp-targets.ts'
 import { createSubprocessCliIo, mergeCliOutput, resolveCliBinary, spawnArgvFor, type SpawnShape } from './cdp/cli-link.ts'
@@ -110,7 +109,6 @@ import {
   buildFillSnippet,
   buildScreenshotSnippet,
   buildFrameCaptureSnippet,
-  buildMultiFrameSnippet,
   buildJsSnippet,
   buildHttpSnippet,
   buildScriptSnippet,
@@ -143,7 +141,7 @@ import { buildRound, serializeLaya } from './jev/pipe.ts'
 import { chaptersOf } from './jev/frame.ts'
 import type { IntentSpec } from './jev/prompt.ts'
 import type { Frame } from './jev/frame.ts'
-import type { EgoContext, HeadlessMode, JudgeSettings, RawConfig, ResolvedConfig, SubprocessService, ToolExec, WebServerLike, BrowserLink, CdpMode, LightpandaLink, LocalBrowserPower, LocalLaunchPolicy, MoliLink } from './types.ts'
+import type { EgoContext, HeadlessMode, JudgeSettings, RawConfig, ResolvedConfig, SubprocessService, ToolExec, BrowserLink, CdpMode, LightpandaLink, LocalBrowserPower, LocalLaunchPolicy, MoliLink } from './types.ts'
 import { notStartedMessage, shouldLaunchOnCall, shouldLaunchOnMount } from './local-launch.ts'
 
 export const name = 'dsh-browser-cdp'
@@ -166,6 +164,9 @@ export const Config = ConfigSchema
  * original JS, so we cast through `any` at the call sites instead of
  * instantiating the recursive generic.
  */
+// The eleven defineTool call sites below are proven by the original JS; the cast stays
+// because instantiating the generic trips TS2321.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type DefineToolOpts = any
 type ToolHandle = ReturnType<typeof defineTool>
 
@@ -2900,7 +2901,7 @@ async function tryTabbitExecute(
 ): Promise<unknown | null> {
   const { effective } = effectiveChannel(cfg)
   if (!effective || runtimeOfLink(effective.link)?.channel.egoRuntime !== false) return null
-  const cli = resolveTabbitCli((effective.link as any).cliPath)
+  const cli = resolveTabbitCli((effective.link as { cliPath?: string }).cliPath)
   if (!cli.found) return { ok: false, text: `tabbit-cli not found: ${cli.error}` }
   const sub = ctx.subprocess
   // Record task name for frame poller (must reuse same task to access owned tabs).
@@ -3459,20 +3460,27 @@ const scopeProbe: ScopeProbe = {
 }
 
 /** Inspect one agent handle (host-side shape varies) and remember what we reached. */
-function probeAgent(agent: any): void {
+function probeAgent(agent: unknown): void {
   if (agent == null) return
-  scopeProbe.agentHasCtx = String(agent.ctx != null)
-  scopeProbe.agentCtxTools = typeof agent?.ctx?.tools
-  scopeProbe.agentCtxRestrict = typeof agent?.ctx?.tools?.restrict
+  const handle = agent as { ctx?: { tools?: { restrict?: unknown } } }
+  scopeProbe.agentHasCtx = String(handle.ctx != null)
+  scopeProbe.agentCtxTools = typeof handle.ctx?.tools
+  scopeProbe.agentCtxRestrict = typeof handle.ctx?.tools?.restrict
 }
 
 /** Install the probe once per mount: capability types + live agent enumeration + lifecycle event. */
 function installScopeProbe(ctx: EgoContext): void {
   try {
-    const anyCtx = ctx as any
-    scopeProbe.restrictType = typeof anyCtx?.tools?.restrict
-    scopeProbe.onType = typeof anyCtx?.on
-    const agents = typeof anyCtx.get === 'function' ? anyCtx.get('agents') : undefined
+    const probeCtx = ctx as unknown as {
+      tools?: { restrict?: unknown }
+      on?: (event: string, fn: (payload: unknown) => void) => (() => void) | void
+      get?: (name: string) => unknown
+    }
+    scopeProbe.restrictType = typeof probeCtx?.tools?.restrict
+    scopeProbe.onType = typeof probeCtx?.on
+    const agents = typeof probeCtx.get === 'function'
+      ? probeCtx.get('agents') as { roots?: () => unknown; list?: () => unknown } | undefined
+      : undefined
     scopeProbe.agentsSvc = agents == null ? 'absent' : 'present'
     if (agents != null) {
       const list =
@@ -3482,9 +3490,10 @@ function installScopeProbe(ctx: EgoContext): void {
       probeAgent(Array.isArray(list) ? list[0] : undefined)
     }
     if (scopeProbe.onType === 'function') {
-      const off = anyCtx.on('agent/created', (payload: any) => {
+      const off = probeCtx.on?.('agent/created', (payload: unknown) => {
         scopeProbe.createdEvents += 1
-        probeAgent(payload?.agent ?? payload)
+        const event = payload as { agent?: unknown } | null
+        probeAgent(event?.agent ?? payload)
       })
       ctx.effect?.(() => (typeof off === 'function' ? off : () => undefined))
     }
@@ -4308,7 +4317,7 @@ bridge.onChange(() => { /* volatile reads happen inside whenFor/gatePolicy */ })
         if (_tabbitWatcherGoneAt === 0) _tabbitWatcherGoneAt = Date.now()
         if (Date.now() - _tabbitWatcherGoneAt > 60_000) {
           _tabbitWatcherGoneAt = 0
-          const cliX = resolveTabbitCli((eff.link as any).cliPath)
+          const cliX = resolveTabbitCli((eff.link as { cliPath?: string } | undefined)?.cliPath)
           _tabbitLastTaskName = ''
           if (cliX.found) void tabbitFinishTask(ctx.subprocess, cliX.cliPath, TABBIT_PANEL_TASK, false).catch(() => undefined)
         }
@@ -4318,7 +4327,7 @@ bridge.onChange(() => { /* volatile reads happen inside whenFor/gatePolicy */ })
     _tabbitWatcherGoneAt = 0
     // Someone is watching: refresh the out-of-band health snapshot (30 s cadence).
     writeStatsSnapshot()
-    const cli = resolveTabbitCli((eff.link as any).cliPath)
+    const cli = resolveTabbitCli((eff.link as { cliPath?: string } | undefined)?.cliPath)
     if (!cli.found) { bumpTick('no-cli'); return }
     // No owner yet: the panel itself takes one instead of waiting for a tool call.
     //
@@ -4386,7 +4395,6 @@ bridge.onChange(() => { /* volatile reads happen inside whenFor/gatePolicy */ })
   // observation window. The run queue is the single-flight gate now: a tick that
   // arrives while a tool call (or the inventory pass) owns the lane is dropped,
   // because a frame captured then would describe a page that is already moving.
-  let tabbitFrameSeq = 0
   // Last skip reason logged, so a persistent skip (blank page / stuck capture)
   // prints once instead of every 3 s.
   let tabbitFrameSkipLogged = ''
@@ -4396,7 +4404,6 @@ bridge.onChange(() => { /* volatile reads happen inside whenFor/gatePolicy */ })
   const tabbitFramePathFor = (tabId: number | string): string =>
     join(tmpdir(), `dsh-browser-cdp-frame-${process.pid}-${String(tabId)}.jpg`)
   /** Round-robin cursor: superseded by _tabbitFrameCovered (kept for the 仅激活 path). */
-  const tabbitFrameRR = 0
   /** tabId → last successful capture. Drives coverage (oldest-first) in 全模式. */
   const _tabbitFrameCovered = new Map<number, number>()
   /** 上一份非空的 tab 清单：瞬时拉不到列表时用它撑住面板，避免退到合成单行。 */
@@ -4431,7 +4438,7 @@ bridge.onChange(() => { /* volatile reads happen inside whenFor/gatePolicy */ })
     if (!watchersActive()) { bumpFrame('no-watchers'); return }
     // Idle backoff: an unchanged page does not need a fresh capture every 3 s.
     if (Date.now() < tabbitFrameNextAt) { bumpFrame('backoff'); return }
-    const cli = resolveTabbitCli((eff.link as any).cliPath)
+    const cli = resolveTabbitCli((eff.link as { cliPath?: string } | undefined)?.cliPath)
     if (!cli.found) { bumpFrame('no-cli'); return }
     // Must use the SAME task name as the tool call (Tabbit ownership is per-task).
     // With panel adoption this is `dsh-panel`; the capture itself creates it.
@@ -4455,7 +4462,6 @@ bridge.onChange(() => { /* volatile reads happen inside whenFor/gatePolicy */ })
       const rows = inv.tabs.length > 0
         ? inv.tabs
         : (Date.now() - _tabbitGoodRowsAt < 30_000 ? _tabbitGoodRows : [])
-      const allMode = getCliTrackAll(cfg.tabTracking === 'all') || process.env.DSH_BCDP_TRACK_ALL === '1'
       // Capture plan for this tick:
       //  - 仅激活: the active tab only (1 CLI run).
       //  - 全模式: the active tab EVERY tick (it is what the user watches) plus ONE
@@ -4536,7 +4542,6 @@ bridge.onChange(() => { /* volatile reads happen inside whenFor/gatePolicy */ })
         return
       }
       tabbitFrameSkipLogged = ''
-      tabbitFrameSeq++
       bumpFrame('ok')
       // Three identical frames → 10 s, six → 30 s; any change snaps back to 3 s.
       // A cheap digest is enough: length + head/tail bytes of each image.
@@ -4921,7 +4926,7 @@ bridge.onChange(() => { /* volatile reads happen inside whenFor/gatePolicy */ })
           const known = _tabbitTabCache.tabs.find((t) => t.tabId === tabId)
           const knownUrl = String(known?.url ?? '')
           if (/^(about:|chrome:|edge:|devtools:|data:)/.test(knownUrl) || /\/newtab$/.test(knownUrl)) {
-            return { ok: false, reason: 'blank-tab', error: '该标签是浏览器自带的新标签页，无法被接管；请切到真实网页再操作' } as any
+            return { ok: false, reason: 'blank-tab', error: '该标签是浏览器自带的新标签页，无法被接管；请切到真实网页再操作' }
           }
           // CDP, not Playwright: `page.reload()` / `page.goto()` wait for a load
           // event this runtime never delivers (measured 80 s, status `pending`),
@@ -5942,7 +5947,7 @@ function registerActionTools(ctx: EgoContext, cfg: EgoRuntimeConfig, reg: (tool:
       // so an event subscription cannot outlive the call that made it. Claiming
       // otherwise would answer "no console output" for a page that threw - the
       // most misleading thing this tool could say.
-      hostExecute: async (args, exec) => {
+      hostExecute: async (_args, _exec) => {
         const effLink = resolveEffectiveLink(cfg.links, cfg.activeTargetId)
         const owner = runtimeOfLink(effLink?.link)
         if (owner?.exec) return undefined // obscura answers it in its own executor
@@ -8051,7 +8056,6 @@ function registerHelpAndDoctor(ctx: EgoContext, cfg: EgoRuntimeConfig, reg: (too
         if (goal === '') return { ok: false, text: 'bcdp_jev_attempt: goal is required' }
         const maxActions = Math.min(20, Math.max(1, num(args.maxActions, 5)))
 
-        const judge = judgeCfg()
         const runtime = judgeRuntimeOf()
         const effects = effectsOf(runtime)
         const criteria = str(args.successCriteria, '')

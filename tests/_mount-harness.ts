@@ -1,16 +1,29 @@
+import type { EgoContext } from "../src/types.ts";
+
+/** Plugin-owned tool handle as the fake host stores it (only the fields tests touch). */
+export type ToolHandle = {
+  name: string;
+  description?: string;
+  parameters?: Record<string, unknown>;
+  output?: Record<string, unknown>;
+  execute: (args: Record<string, unknown>, extra?: Record<string, unknown>) => Promise<Record<string, unknown>>;
+};
+/** A registration `when` predicate: visibility is decided from an arbitrary session view. */
+export type WhenFn = (c: unknown) => boolean;
+
 /** 最小宿主替身：现代宿主形态（有 tools.resolve + register(def,opts)）。 */
 export const makeHarness = () => {
   const registered: string[] = [];
-  const handles = new Map<string, any>();
-  const whens = new Map<string, (c: any) => boolean>();
+  const handles = new Map<string, ToolHandle>();
+  const whens = new Map<string, WhenFn>();
   const teardown: Array<() => void> = [];
   const warns: string[] = [];
   let registerCalls = 0;
-  const ctx: any = {
+  const ctx = {
     tools: {
       // step 时激活解析器存在 → hostSupportsWhen 判真（when 可用）。
       resolve: () => ({ dispose() {}, view: () => new Map() }),
-      register: (tool: any, opts?: { when?: (c: any) => boolean }) => {
+      register: (tool: ToolHandle, opts?: { when?: WhenFn }) => {
         registerCalls += 1;
         registered.push(tool.name);
         handles.set(tool.name, tool);
@@ -46,7 +59,7 @@ export const makeHarness = () => {
       warn: (m: string) => { warns.push(String(m)); },
       error() {},
     },
-  };
+  } as unknown as EgoContext;
   return {
     ctx,
     registered,
@@ -67,7 +80,7 @@ export const agentOf = (sessionId: string, depth = 0) => ({
 
 /** 按宿主的调用形态求值可见性：没有 when 的工具恒可见。 */
 export const sees = (
-  m: { registered: string[]; whens: Map<string, (c: any) => boolean> },
+  m: { registered: string[]; whens: Map<string, WhenFn> },
   agent: unknown,
 ): string[] => {
   const out: string[] = [];

@@ -8,7 +8,6 @@
 // 两条路径的硬指标相同：**profile 目录逐字符不变、Cookies 一个字节都没丢**。所以断言就在
 // argv（`--headless` / `--user-data-dir`）和 profile 里的文件上，不真起 Chrome。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { EventEmitter } from 'node:events'
 import { spawn as realSpawn, type ChildProcess } from 'node:child_process'
 import { createServer, type Server } from 'node:http'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'

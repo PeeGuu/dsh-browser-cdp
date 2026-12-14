@@ -95,14 +95,14 @@ describe("legacy host degrades loudly (R5)", () => {
       },
     };
     apply(h.ctx, { toolInjection: "always" } as never);
-    const report = await h.handles.get("bcdp_doctor").execute({}, { agent: agentOf("A") });
+    const report = await h.handles.get("bcdp_doctor")!.execute({}, { agent: agentOf("A") });
     expect(String(report.report)).toContain("tool gate: mode=legacy");
   });
 
   it("doctor reports mode=when on a modern host, with session depth", async () => {
     const m = mount({ toolInjection: "always" });
     await pulse(m, "A");
-    const report = await m.handles.get("bcdp_doctor").execute({}, { agent: agentOf("A") });
+    const report = await m.handles.get("bcdp_doctor")!.execute({}, { agent: agentOf("A") });
     const text = String(report.report);
     expect(text).toContain("tool gate: mode=when");
     expect(text).toContain("subagent=off");

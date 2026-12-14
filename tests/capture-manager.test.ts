@@ -239,10 +239,10 @@ describe("CaptureManager", () => {
   });
 
   it("ignores late status from an obsolete backend and cleans failed starts", async () => {
-    const statusCallbacks: ((status: any) => void)[] = [];
+    const statusCallbacks: ((status: Record<string, unknown>) => void)[] = [];
     let disposed = 0;
     let attempt = 0;
-    const factory = ({ onStatus }: { onStatus: (status: any) => void }) => {
+    const factory = ({ onStatus }: { onStatus: (status: Record<string, unknown>) => void }) => {
       statusCallbacks.push(onStatus);
       attempt += 1;
       return {

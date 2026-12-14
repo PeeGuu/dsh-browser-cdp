@@ -12,7 +12,7 @@ export default tseslint.config(
   {
     rules: {
       // 约定：以 `_` 起头的形参是刻意不用的占位（测试桩对齐真实签名却不消费的参数）。
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
 

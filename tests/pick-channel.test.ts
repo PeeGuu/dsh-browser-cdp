@@ -50,7 +50,7 @@ function harness(overrides: { enableFails?: boolean; describeFails?: boolean; hi
   const sessions = {
     ensure: async (targetId: string) => ({ targetId, sessionId: `S-${targetId}`, viewportW: null, viewportH: null }),
     get: (targetId: string) => (targetId === 'T1' ? { targetId, sessionId: `S-${targetId}` } : null),
-    call: (targetId: string, method: string, params: unknown, timeoutMs?: number) =>
+    call: (targetId: string, method: string, params: unknown, _timeoutMs?: number) =>
       dispatch(method, (params ?? {}) as Record<string, unknown>, `S-${targetId}`),
   } as unknown as TargetSessions
 

@@ -77,7 +77,7 @@ describe("dual capture config", () => {
   });
 
   it("falls back for invalid enums and numbers", () => {
-    const config = resolveConfig({ captureBackend: "bad", cdpFps: 99, ffmpegEncoder: "bad" } as any);
+    const config = resolveConfig({ captureBackend: "bad", cdpFps: 99, ffmpegEncoder: "bad" } as unknown as Parameters<typeof resolveConfig>[0]);
     expect(config.captureBackend).toBe("auto");
     expect(config.cdpFps).toBe(20);
     expect(config.ffmpegEncoder).toBe("auto");
@@ -124,7 +124,7 @@ describe("user-defined extra CLI args", () => {
   });
 
   it("resolveConfig passes through non-string as empty string", () => {
-    const c = resolveConfig({ runtimeArgs: 123, chromeArgs: null } as any);
+    const c = resolveConfig({ runtimeArgs: 123, chromeArgs: null } as unknown as Parameters<typeof resolveConfig>[0]);
     expect(c.runtimeArgs).toBe("");
     expect(c.chromeArgs).toBe("");
   });
@@ -155,8 +155,8 @@ describe("browserProxy", () => {
   it("folds non-string / whitespace-only values to empty instead of leaking a bad flag", () => {
     // A number or null must never reach `--proxy-server=${value}` — Chrome would
     // treat it as a proxy spec and fail every request with a confusing error.
-    expect(resolveConfig({ browserProxy: 123 } as any).browserProxy).toBe("");
-    expect(resolveConfig({ browserProxy: null } as any).browserProxy).toBe("");
+    expect(resolveConfig({ browserProxy: 123 } as unknown as Parameters<typeof resolveConfig>[0]).browserProxy).toBe("");
+    expect(resolveConfig({ browserProxy: null } as unknown as Parameters<typeof resolveConfig>[0]).browserProxy).toBe("");
     expect(resolveConfig({ browserProxy: "   " }).browserProxy).toBe("");
   });
 

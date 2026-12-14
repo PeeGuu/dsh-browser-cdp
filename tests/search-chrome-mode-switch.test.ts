@@ -10,7 +10,6 @@
 //   ③ 有头实例在跑 + 默认请求 → 仍复用接管态（回落只能走 revert，不许被普通请求推翻）；
 //   ④ 跨进程只剩磁盘记录时同样生效。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { EventEmitter } from 'node:events'
 import { createServer, type Server } from 'node:http'
 import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

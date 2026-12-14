@@ -70,7 +70,7 @@ export function installSettingsAuto(ctx: EgoContext, config: RawConfig): Setting
   // createRequire + 字面量:TS 不解析该说明符(避免 devDep 拉宿主包跨线
   // peer 链冲突),运行时 Node 从宿主 node_modules 正常解析;宿主缺包时
   // 返回 undefined 落到 Gen-B。测试环境无宿主模块表,同样安全跳过。
-  const legacyModule: any = ((): any => {
+  const legacyModule = ((): LegacySettingsModule | undefined => {
     try {
       return createRequire(import.meta.url)('@deepseek-ai/dsh-settings')
     } catch {
@@ -154,17 +154,40 @@ export function installSettingsAuto(ctx: EgoContext, config: RawConfig): Setting
 // 路由必须与 client 侧 makeBridgeScope 的 BRIDGE_ROUTES 逐字符一致。
 const SETTINGS_BRIDGE_NS = 'dsh-browser-cdp'
 
-function bridgeSendJson(res: any, code: number, body: unknown): void {
+/** Minimal HTTP surfaces the legacy settings bridge touches; the host passes plain node objects. */
+interface BridgeReq {
+  method?: string
+  on: (event: string, cb: (arg?: unknown) => void) => unknown
+  resume?: () => void
+}
+interface BridgeRes {
+  writeHead: (code: number, headers: Record<string, string>) => void
+  end: (body?: string) => void
+}
+interface BridgeDescriptor {
+  ns?: unknown
+}
+interface BridgeSvc {
+  describe?: (opts: { redactSecrets: boolean }) => BridgeDescriptor[]
+  mutate?: (ns: string, ops: unknown, expectedRevision?: number) => unknown
+  writable?: boolean
+}
+interface LegacySettingsModule {
+  installSettingsSection?: unknown
+  settingsNamespace?: unknown
+}
+
+function bridgeSendJson(res: BridgeRes, code: number, body: unknown): void {
   res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache' })
   res.end(JSON.stringify(body))
 }
 
-function bridgeReadJson(req: any): Promise<any> {
+function bridgeReadJson(req: BridgeReq): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
-    const chunks: any[] = []
+    const chunks: Buffer[] = []
     let size = 0
-    req.on('data', (chunk: any) => {
-      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+    req.on('data', (chunk: unknown) => {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array)
       size += buf.length
       if (size > 256 * 1024) {
         reject(new Error('bridge body too large'))
@@ -180,7 +203,7 @@ function bridgeReadJson(req: any): Promise<any> {
         return
       }
       try {
-        resolve(JSON.parse(raw))
+        resolve(JSON.parse(raw) as Record<string, unknown>)
       } catch (e) {
         reject(e instanceof Error ? e : new Error(String(e)))
       }
@@ -189,8 +212,8 @@ function bridgeReadJson(req: any): Promise<any> {
   })
 }
 
-function bridgeDescribeNs(svc: any, ns: string): any {
-  return svc.describe({ redactSecrets: true }).find((d: any) => d.ns === ns)
+function bridgeDescribeNs(svc: BridgeSvc, ns: string): BridgeDescriptor | undefined {
+  return svc.describe?.({ redactSecrets: true }).find((d) => d.ns === ns)
 }
 
 /**
@@ -203,9 +226,9 @@ export function registerSettingsBridge(wctx: unknown, ctx: unknown): void {
   const ws = wctx as { register?: (route: unknown) => unknown } | undefined
   if (!ws || typeof ws.register !== 'function') return
   const c = ctx as { get?: (name: string) => unknown } | undefined
-  const getSettingsSvc = (): any => {
+  const getSettingsSvc = (): BridgeSvc | undefined => {
     try {
-      return typeof c?.get === 'function' ? c.get('settings') : undefined
+      return typeof c?.get === 'function' ? (c.get('settings') as BridgeSvc | undefined) : undefined
     } catch {
       return undefined
     }
@@ -213,7 +236,9 @@ export function registerSettingsBridge(wctx: unknown, ctx: unknown): void {
   ws.register({
     kind: 'exact',
     path: `/api/${SETTINGS_BRIDGE_NS}/settings/describe`,
-    handler: (req: any, res: any) => {
+    handler: (reqRaw: unknown, resRaw: unknown) => {
+      const req = reqRaw as BridgeReq
+      const res = resRaw as BridgeRes
       if (req.method !== 'POST') {
         bridgeSendJson(res, 405, { ok: false, code: 'method-not-allowed' })
         return
@@ -238,7 +263,9 @@ export function registerSettingsBridge(wctx: unknown, ctx: unknown): void {
   ws.register({
     kind: 'exact',
     path: `/api/${SETTINGS_BRIDGE_NS}/settings/mutate`,
-    handler: (req: any, res: any) => {
+    handler: (reqRaw: unknown, resRaw: unknown) => {
+      const req = reqRaw as BridgeReq
+      const res = resRaw as BridgeRes
       if (req.method !== 'POST') {
         bridgeSendJson(res, 405, { ok: false, code: 'method-not-allowed' })
         return
@@ -248,15 +275,16 @@ export function registerSettingsBridge(wctx: unknown, ctx: unknown): void {
         bridgeSendJson(res, 200, { ok: false, code: 'settings-unavailable', message: 'settings service mutate not available' })
         return
       }
-      bridgeReadJson(req).then((body: any) => {
+      bridgeReadJson(req).then((body) => {
         const ops = body?.ops
-        const valid = Array.isArray(ops) && ops.every((op: any) => op !== null && typeof op === 'object' && (op.op === 'set' || op.op === 'unset'))
+        const valid = Array.isArray(ops) && ops.every((op: unknown) =>
+          op !== null && typeof op === 'object' && ((op as { op?: unknown }).op === 'set' || (op as { op?: unknown }).op === 'unset'))
         if (!valid) {
           bridgeSendJson(res, 200, { ok: false, code: 'settings-rejected', message: 'malformed bridge mutate ops' })
           return
         }
         const expectedRevision = typeof body.expectedRevision === 'number' ? body.expectedRevision : undefined
-        Promise.resolve(svc.mutate(SETTINGS_BRIDGE_NS, ops, expectedRevision)).then(() => {
+        Promise.resolve(svc.mutate?.(SETTINGS_BRIDGE_NS, ops, expectedRevision)).then(() => {
           const descriptor = bridgeDescribeNs(svc, SETTINGS_BRIDGE_NS)
           if (descriptor === undefined) {
             bridgeSendJson(res, 200, { ok: false, code: 'internal', message: `namespace "${SETTINGS_BRIDGE_NS}" disposed after mutate` })

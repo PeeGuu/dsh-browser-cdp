@@ -16,7 +16,6 @@ import {
   payloadLength,
   recordPanelAction,
   refusalReason,
-  routeAuditSite,
   withAudit,
 } from '../src/cast/panel-audit-wire.ts'
 import { initCastServer, EGO_CLOSE_ROUTE, EGO_INPUT_ROUTE } from '../src/cast-server.ts'

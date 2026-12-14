@@ -9,7 +9,7 @@ describe('handoff bar model', () => {
   it('hides itself when there is no lease to read', () => {
     expect(handoffBarModel(null).show).toBe(false)
     expect(handoffBarModel(undefined).show).toBe(false)
-    expect(handoffBarModel({} as any).show).toBe(false)
+    expect(handoffBarModel({} as unknown as Parameters<typeof handoffBarModel>[0]).show).toBe(false)
   })
 
   it('hides itself on an owner it does not know (host/client protocol skew)', () => {

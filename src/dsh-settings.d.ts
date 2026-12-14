@@ -9,8 +9,8 @@ declare module '@deepseek-ai/dsh-settings' {
     | ((owner: unknown, ns: unknown, schema: unknown, entry: unknown, hooks: unknown) => void)
     | undefined
   export const settingsNamespace: ((ns: string) => unknown) | undefined
-  export const SettingsConflictError: new (...args: any[]) => Error
-  const SettingsProvider: any
+  export const SettingsConflictError: new (...args: unknown[]) => Error
+  const SettingsProvider: unknown
   export { SettingsProvider as default }
   export const redactSecrets: ((value: unknown) => unknown) | undefined
 }

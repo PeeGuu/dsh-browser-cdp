@@ -166,7 +166,6 @@ let currentStatus: Record<string, unknown> = { backend: 'cdp', state: 'idle', ta
 let focusTargetGlobal: string | null = null
 /** #15 — per-session focus slots: session id → target id it last drove. */
 const focusTargetBySession = new Map<string, string>()
-let focusAt = 0
 let videoInit: { generation: number; mime: string; buffer: Buffer } | null = null
 
 function normalizeConfig(input: Record<string, unknown>): CastConfig {
@@ -800,7 +799,6 @@ async function main(): Promise<void> {
         // clients, which preserves 1.13.x behavior when no session is given.
         if (sessionId !== '') focusTargetBySession.set(sessionId, targetId)
         else focusTargetGlobal = targetId
-        focusAt = Date.now()
         return sendJson(res, 200, { ok: true, targetId })
       }
       if (req.method === 'POST' && url.pathname === '/api/close') {
@@ -827,7 +825,6 @@ async function main(): Promise<void> {
           // Remember the choice: this is the one place where activating and
           // focusing are the same intent (the operator asked for it).
           focusTargetGlobal = targetId
-          focusAt = Date.now()
           return sendJson(res, 200, { ok: true, targetId })
         } catch (error) {
           return sendJson(res, 502, { ok: false, error: (error as Error).message || String(error) })

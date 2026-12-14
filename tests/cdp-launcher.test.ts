@@ -291,7 +291,6 @@ describe('launcher root no-sandbox (issue #22 M-A)', () => {
   function nlIo(options: { euid: number; spawned: Array<{ args: readonly string[] }> }) {
     const state: Record<string, string> = {}
     const alive = new Set<number>()
-    let probes = 0
     return {
       exists: (p: string) => p.endsWith('chrome.exe') || p in state,
       readFile: (p: string) => state[p],
@@ -304,7 +303,7 @@ describe('launcher root no-sandbox (issue #22 M-A)', () => {
         alive.add(4242)
         return { pid: 4242 }
       },
-      fetchVersion: async () => { probes += 1; return { ok: true } },
+      fetchVersion: async () => ({ ok: true }),
       now: (() => { let t = 1000; return () => (t += 300) })(),
       sleep: async () => undefined,
       makePort: async () => 9222,
@@ -359,7 +358,6 @@ describe('launcher root no-sandbox (issue #22 M-A)', () => {
 describe('launcher actionable cold-start errors (issue #22 M-C)', () => {
   function failingIo(options: { euid: number; env: Record<string, string | undefined> }) {
     const state: Record<string, string> = {}
-    const alive = new Set<number>()
     return {
       exists: (p: string) => p.endsWith('chrome.exe') || p in state,
       readFile: (p: string) => state[p],

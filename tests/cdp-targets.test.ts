@@ -28,10 +28,6 @@ function asCdp(link: BrowserLink | undefined): CdpLink {
   return link;
 }
 /** Narrow to an ego-cli link, or fail loudly. */
-function asCli(link: BrowserLink | undefined): EgoCliLink {
-  if (!link || link.kind !== EGO_CLI_KIND) throw new Error(`expected an ego-cli link, got ${JSON.stringify(link)}`);
-  return link;
-}
 
 const cdp = (id: string, endpoint: string, enabled = true): CdpLink => ({
   kind: "cdp", id, label: id, endpoint, enabled, note: "",

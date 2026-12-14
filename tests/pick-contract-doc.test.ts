@@ -83,7 +83,6 @@ describe('the success table', () => {
 
 describe('the failure table', () => {
   it('lists exactly the code\'s three fields', () => {
-    const documented = firstColumn(PICK_DOC, '| Field | Type | Null? | Meaning |')
     // Two tables on the page share that header; the second one is the failure side.
     const header = '| Field | Type | Null? | Meaning |'
     const idx = PICK_DOC.lastIndexOf(header)
