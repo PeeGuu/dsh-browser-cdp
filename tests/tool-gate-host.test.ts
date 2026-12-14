@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import type { ToolHandle } from "./_mount-harness.ts";
 import { apply } from "../src/index.ts";
 import { TIER_MEMBERS } from "../src/toolTiers.ts";
 import { agentOf, makeHarness, sees } from "./_mount-harness.ts";
@@ -9,8 +10,8 @@ const mount = (config: Record<string, unknown> = {}) => {
   return h;
 };
 
-const pulse = async (m: { handles: Map<string, any> }, sessionId?: string) => {
-  await m.handles.get("bcdp_help").execute({}, sessionId === undefined ? {} : { agent: agentOf(sessionId) });
+const pulse = async (m: { handles: Map<string, ToolHandle> }, sessionId?: string) => {
+  await m.handles.get("bcdp_help")!.execute({}, sessionId === undefined ? {} : { agent: agentOf(sessionId) });
 };
 
 describe("registration face is fixed (R3)", () => {
@@ -70,7 +71,7 @@ describe("legacy host degrades loudly (R5)", () => {
     const h = makeHarness();
     // 老宿主形态：没有 step 时激活解析器，register 只声明一个形参。
     h.ctx.tools = {
-      register: (tool: any) => {
+      register: (tool: ToolHandle) => {
         h.registered.push(tool.name);
         h.handles.set(tool.name, tool);
         return () => {};
@@ -88,7 +89,7 @@ describe("legacy host degrades loudly (R5)", () => {
   it("doctor reports mode=legacy on such a host", async () => {
     const h = makeHarness();
     h.ctx.tools = {
-      register: (tool: any) => {
+      register: (tool: ToolHandle) => {
         h.registered.push(tool.name);
         h.handles.set(tool.name, tool);
         return () => {};

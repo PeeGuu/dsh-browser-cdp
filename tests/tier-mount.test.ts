@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import type { ToolHandle } from "./_mount-harness.ts";
 import { apply } from "../src/index.ts";
 import { TIER_MEMBERS } from "../src/toolTiers.ts";
 import { TABBIT_CLI_SUPPORTED } from "../src/toolKinds.ts";
@@ -19,7 +20,7 @@ const mount = (config: Record<string, unknown> = {}) => {
   return { ...h, config };
 };
 
-const pulse = async (m: { handles: Map<string, any> }, sessionId: string) => {
+const pulse = async (m: { handles: Map<string, ToolHandle> }, sessionId: string) => {
   await m.handles.get("bcdp_help")!.execute({}, { agent: agentOf(sessionId) });
 };
 

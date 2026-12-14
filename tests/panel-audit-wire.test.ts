@@ -7,6 +7,10 @@
 // The third branch is the honest-degradation one: a write that CANNOT land must
 // still let the action through and say `audit: "unlogged"` in the response.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { EgoContext } from "../src/types.ts";
+type CastCfg = Parameters<typeof initCastServer>[1];
+type CastBridge = Parameters<typeof initCastServer>[2];
+type CastPanelActions = Parameters<typeof initCastServer>[7];
 import { join } from 'node:path'
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -165,16 +169,16 @@ function mount(opts: { closeCliTab?: (targetId: string) => Promise<{ ok: boolean
     subprocess: { spawn: () => { throw new Error('no subprocess under test') } },
     effect: () => {},
     logger: { info: () => {}, warn: () => {} },
-  } as any
+  } as unknown as EgoContext
   initCastServer(
     ctx,
-    { captureBackend: 'auto', streamProfile: 'balanced' } as any,
-    { onChange: () => () => {}, source: () => ({}) } as any,
+    { captureBackend: 'auto', streamProfile: 'balanced' } as unknown as CastCfg,
+    { onChange: () => () => {}, source: () => ({}) } as unknown as CastBridge,
     null,
     undefined,
     undefined,
     null,
-    (opts.panelActions ?? null) as any,
+    (opts.panelActions ?? null) as unknown as CastPanelActions,
     null,
     opts.closeCliTab,
   )

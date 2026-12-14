@@ -10,6 +10,11 @@ export type ToolHandle = {
 };
 /** A registration `when` predicate: visibility is decided from an arbitrary session view. */
 export type WhenFn = (c: unknown) => boolean;
+/** The spawn request the plugin hands to the subprocess service (fields tests read). */
+export type SpawnReq = {
+  argv?: string[];
+  stdio?: { stdin?: { data?: string } };
+};
 
 /** 最小宿主替身：现代宿主形态（有 tools.resolve + register(def,opts)）。 */
 export const makeHarness = () => {

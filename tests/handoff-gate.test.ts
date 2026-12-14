@@ -4,6 +4,9 @@
 // that consults a DIFFERENT lease than the panel writes is worse than none (it would refuse calls during
 // an unrelated session). One singleton, one refusal, one timing bound.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { EgoContext } from "../src/types.ts";
+type CastCfg = Parameters<typeof initCastServer>[1];
+type CastBridge = Parameters<typeof initCastServer>[2];
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { panelHandoff, handoffGate, handoffBanner, panelLease, HANDOFF_EXEMPT_TOOLS } from '../src/cast/handoff.ts'
@@ -92,8 +95,8 @@ function mountRoutes(): Record<string, (req: unknown, res: unknown) => Promise<v
     subprocess: { spawn: () => { throw new Error('no subprocess under test') } },
     effect: () => {},
     logger: { info: () => {}, warn: () => {} },
-  } as any
-  initCastServer(ctx, { captureBackend: 'auto', streamProfile: 'balanced' } as any, { onChange: () => () => {}, source: () => ({}) } as any, null)
+  } as unknown as EgoContext
+  initCastServer(ctx, { captureBackend: 'auto', streamProfile: 'balanced' } as unknown as CastCfg, { onChange: () => () => {}, source: () => ({}) } as unknown as CastBridge, null)
   return handlers
 }
 

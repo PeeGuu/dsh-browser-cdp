@@ -14,6 +14,7 @@
  *   - already-in-the-requested-shape is a cheap no-op.
  */
 import { describe, it, expect, afterEach } from "vitest";
+import type { SpawnReq } from "./_mount-harness.ts";
 import type { EgoContext } from "../src/types.ts";
 
 import {
@@ -50,7 +51,7 @@ function makeHost(respond: (call: { argv: string[]; stdin: string }) => Record<s
   const ctx = {
     logger: { info() {}, warn() {}, error() {} },
     subprocess: {
-      spawn: (req: any) => {
+      spawn: (req: SpawnReq) => {
         const call = {
           argv: req?.argv ?? [],
           stdin: req?.stdio?.stdin?.data ?? "",
@@ -84,7 +85,7 @@ function browserState(url = "") {
 }
 
 /** Minimal structural EgoRuntimeConfig — only the fields the switch touches. */
-function makeCfg(overrides: Record<string, unknown> = {}): any {
+function makeCfg(overrides: Record<string, unknown> = {}) {
   return {
     egoBin: "ego-browser.mjs",
     egoArgvPrefix: ["node", "ego-browser.mjs"],
@@ -104,7 +105,7 @@ function makeCfg(overrides: Record<string, unknown> = {}): any {
     cursorHud: true,
     cursorName: "DeepSeek",
     ...overrides,
-  };
+  } as unknown as Parameters<typeof switchBrowserMode>[1];
 }
 
 const isStop = (argv: string[]) => argv.includes("--stop");

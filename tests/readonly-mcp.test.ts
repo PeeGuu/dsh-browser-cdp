@@ -23,8 +23,15 @@ const READONLY = ['bcdp_audit_tail', 'bcdp_panel_stats', 'bcdp_version']
 /** Names that must never appear on this surface: they change the page or the browser. */
 const MUTATING = ['bcdp_click', 'bcdp_type', 'bcdp_navigate', 'bcdp_script', 'bcdp_space', 'bcdp_upload', 'bcdp_download', 'bcdp_eval', 'bcdp_key']
 
+interface McpReply {
+  id?: string;
+  result?: Record<string, unknown>;
+  error?: { code?: number; message?: string };
+  [key: string]: unknown;
+}
+
 interface Harness {
-  request: (method: string, params?: unknown, opts?: { expectReply?: boolean }) => Promise<any>
+  request: (method: string, params?: unknown, opts?: { expectReply?: boolean }) => Promise<McpReply | null>
   notify: (method: string, params?: unknown) => void
   lines: string[]
   close: () => Promise<number | null>
@@ -36,7 +43,7 @@ function start(home: string): Harness {
     env: { ...process.env, DSH_HOME: home, USERPROFILE: home },
   })
   const lines: string[] = []
-  const pending = new Map<string, (msg: any) => void>()
+  const pending = new Map<string, (msg: Record<string, unknown>) => void>()
   let buf = ''
   child.stdout.on('data', (d) => {
     buf += d.toString()
@@ -46,7 +53,7 @@ function start(home: string): Harness {
       buf = buf.slice(i + 1)
       if (!raw) continue
       lines.push(raw)
-      let msg: any
+      let msg: Record<string, unknown>
       try { msg = JSON.parse(raw) } catch { continue }
       const res = pending.get(String(msg.id))
       if (res) { pending.delete(String(msg.id)); res(msg) }
@@ -86,18 +93,18 @@ async function boot() {
 describe('the surface', () => {
   it('initialize answers, and echoes a protocol version both sides speak', async () => {
     const { h, init } = await boot()
-    expect(init.result?.protocolVersion).toBe('2025-06-18')
-    expect(init.result?.capabilities?.tools).toBeTruthy()
+    expect(init?.result?.protocolVersion).toBe('2025-06-18')
+    expect((init?.result?.capabilities as { tools?: unknown } | undefined)?.tools).toBeTruthy()
     await h.close()
   })
 
   it('tools/list is EXACTLY the read-only set, and carries no mutating tool', async () => {
     const { h } = await boot()
     const list = await h.request('tools/list', {})
-    const names = (list.result?.tools ?? []).map((t: any) => t.name).sort()
+    const names = ((list?.result?.tools ?? []) as Array<{ name?: unknown }>).map((t) => t.name).sort()
     expect(names).toEqual([...READONLY].sort())
     for (const bad of MUTATING) expect(names).not.toContain(bad)
-    for (const t of list.result.tools) expect(t.inputSchema, `${t.name} has no schema`).toBeTruthy()
+    for (const t of (list?.result?.tools ?? []) as Array<{ name?: unknown; inputSchema?: unknown }>) expect(t.inputSchema, `${t.name} has no schema`).toBeTruthy()
     await h.close()
   })
 
@@ -105,9 +112,9 @@ describe('the surface', () => {
     const { h } = await boot()
     for (const name of READONLY) {
       const res = await h.request('tools/call', { name, arguments: {} })
-      expect(res.result?.isError, `${name} errored`).toBe(false)
-      expect(res.result?.structuredContent, `${name} has no structuredContent`).toBeTruthy()
-      expect(res.result?.content?.[0]?.type).toBe('text')
+      expect(res?.result?.isError, `${name} errored`).toBe(false)
+      expect(res?.result?.structuredContent, `${name} has no structuredContent`).toBeTruthy()
+      expect((res?.result?.content as Array<{ type?: unknown }> | undefined)?.[0]?.type).toBe('text')
     }
     await h.close()
   })
@@ -121,9 +128,9 @@ describe('the facts it reports', () => {
     const rows = Array.from({ length: 5 }, (_, i) => ({ ts: i, tool: 'bcdp_click', action: 'click' }))
     writeFileSync(join(dir, 'panel-audit.log'), `${rows.map((r) => JSON.stringify(r)).join('\n')}\n`)
     const res = await h.request('tools/call', { name: 'bcdp_audit_tail', arguments: { limit: 3 } })
-    const out = res.result.structuredContent
+    const out = (res?.result?.structuredContent ?? {}) as { rows: Array<{ ts?: unknown }>; total?: unknown }
     expect(out.rows).toHaveLength(3)
-    expect(out.rows[2].ts).toBe(4)
+    expect(out.rows[2]?.ts).toBe(4)
     expect(out.total).toBe(5)
     await h.close()
   })
@@ -131,8 +138,9 @@ describe('the facts it reports', () => {
   it('reports a missing file as missing, not as an empty log that "proves" nothing happened', async () => {
     const { h } = await boot()
     const res = await h.request('tools/call', { name: 'bcdp_audit_tail', arguments: {} })
-    expect(res.result.structuredContent.missing).toBe(true)
-    expect(res.result.structuredContent.rows).toEqual([])
+    const out = (res?.result?.structuredContent ?? {}) as { missing?: boolean; rows?: unknown[] }
+    expect(out.missing).toBe(true)
+    expect(out.rows).toEqual([])
     await h.close()
   })
 
@@ -142,7 +150,7 @@ describe('the facts it reports', () => {
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'panel-audit.log'), '{"ts":1}\nnot json at all\n')
     const res = await h.request('tools/call', { name: 'bcdp_audit_tail', arguments: { limit: 5 } })
-    const rows = res.result.structuredContent.rows
+    const rows = ((res?.result?.structuredContent ?? {}) as { rows?: Array<{ unparsed?: string }> }).rows ?? []
     expect(rows).toHaveLength(2)
     expect(rows[1].unparsed).toContain('not json')
     await h.close()
@@ -151,9 +159,9 @@ describe('the facts it reports', () => {
   it('version reports the real package version and which state files exist', async () => {
     const { h } = await boot()
     const res = await h.request('tools/call', { name: 'bcdp_version', arguments: {} })
-    const out = res.result.structuredContent
+    const out = (res?.result?.structuredContent ?? {}) as { version?: string; files?: { audit?: { exists?: boolean } } }
     expect(out.version).toMatch(/^\d+\.\d+\.\d+/)
-    expect(out.files.audit.exists).toBe(false)
+    expect(out.files?.audit?.exists).toBe(false)
     await h.close()
   })
 })
@@ -177,9 +185,9 @@ describe('transport discipline', () => {
     // this arm uses the documented shape: a request whose params are replaced by junk is still valid
     // JSON, so instead assert the survival property through an unknown method.
     const unknown = await h.request('tools/nope', {})
-    expect(unknown.error?.code).toBe(-32601)
+    expect(unknown?.error?.code).toBe(-32601)
     const after = await h.request('ping', {})
-    expect(after.result).toEqual({})
+    expect(after?.result).toEqual({})
     void child
     await h.close()
   })
@@ -187,8 +195,8 @@ describe('transport discipline', () => {
   it('an unknown tool is -32602 and names the ones that exist', async () => {
     const { h } = await boot()
     const res = await h.request('tools/call', { name: 'bcdp_click', arguments: {} })
-    expect(res.error?.code).toBe(-32602)
-    expect(res.error?.message).toContain('bcdp_audit_tail')
+    expect(res?.error?.code).toBe(-32602)
+    expect(res?.error?.message).toContain('bcdp_audit_tail')
     await h.close()
   })
 

@@ -1,4 +1,7 @@
 import { describe, it, expect } from "vitest";
+import type { EgoContext } from "../src/types.ts";
+type CastCfg = Parameters<typeof initCastServer>[1];
+type CastBridge = Parameters<typeof initCastServer>[2];
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { initCastServer, EGO_SPACES_ROUTE, EGO_CLI_FRAME_ROUTE, CLI_FRAME_TARGET_ID } from "../src/cast-server.ts";
@@ -19,8 +22,8 @@ process.env.EGO_LINUX_STATE_DIR = join(tmpdir(), `bcdp-cli-frame-test-${Date.now
 // subprocess.spawn throws so ensureWorker resolves null fast (no 8s deadline).
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47])
-const TRUST = { headers: { cookie: "dsh-auth-abc=1" } } as any
-const UNTRUST = { headers: { cookie: "" } } as any
+const TRUST = { headers: { cookie: "dsh-auth-abc=1" } }
+const UNTRUST = { headers: { cookie: "" } }
 
 class MockRes {
   statusCode = 0
@@ -47,9 +50,9 @@ function mount(poller: CliFramePoller | null): Handlers {
     subprocess: { spawn: () => { throw new Error("no subprocess under test") } },
     effect: () => {},
     logger: { info: () => {}, warn: () => {} },
-  } as any
-  const cfg = { captureBackend: "auto", streamProfile: "balanced" } as any
-  const bridge = { onChange: () => () => {}, source: () => ({}) } as any
+  } as unknown as EgoContext
+  const cfg = { captureBackend: "auto", streamProfile: "balanced" } as unknown as CastCfg
+  const bridge = { onChange: () => () => {}, source: () => ({}) } as unknown as CastBridge
   initCastServer(ctx, cfg, bridge, null, undefined, undefined, poller)
   return handlers
 }

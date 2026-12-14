@@ -1,4 +1,9 @@
 import { describe, it, expect } from "vitest";
+import type { EgoContext } from "../src/types.ts";
+type FakeCtx = EgoContext & {
+  emitVolatileUpdate: (paths: string[]) => void;
+  disposeEffects: () => void;
+};
 import { installEgoBrowserSettings } from "../src/settings.ts";
 import { Config, isVolatileRef, resolveConfig } from "../src/config.ts";
 
@@ -6,7 +11,7 @@ import { Config, isVolatileRef, resolveConfig } from "../src/config.ts";
 function makeContext() {
   const handlers = new Set<(paths: string[]) => void>();
   const effects: Array<() => unknown> = [];
-  const ctx: any = {
+  const ctx = {
     on: (event: string, fn: (paths: string[]) => void) => {
       expect(event).toBe("loader/volatile-update");
       handlers.add(fn);
@@ -25,7 +30,7 @@ function makeContext() {
         if (typeof d === "function") d();
       }
     },
-  };
+  } as unknown as FakeCtx;
   return ctx;
 }
 
