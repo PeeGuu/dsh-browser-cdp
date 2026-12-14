@@ -2398,6 +2398,8 @@ h('button', { type: 'button', disabled: !writable || isFull(links) || hasCliLink
 				// so a frame event for the shown tab swaps its src in place without
 				// tearing down the zoom/pan state.
 				const frameCache = new Map()
+				let pickBtnEl: any = null
+				let pickUrlLine: any = null
 				let liveImg: any = null
 				let liveImgTargetId: any = null
 				// 1s ticker that decides whether the live view must be labelled
@@ -2415,8 +2417,6 @@ h('button', { type: 'button', disabled: !writable || isFull(links) || hasCliLink
 						pickBtnEl.title = pick === 'failed' ? (message || '') : ''
 					}
 				}, function (el: any, a: any) { return deliverPickToConversation(ctx, el, a) })
-				var pickBtnEl: any = null
-				var pickUrlLine: any = null
 				// rAF-coalesced live-frame flush: newest frame is applied at display
 				// cadence instead of decoding every source frame (bounds CPU under
 				// an uncapped screencast).
@@ -3578,7 +3578,8 @@ h('button', { type: 'button', disabled: !writable || isFull(links) || hasCliLink
 						if (!dragged && Math.abs(dx) + Math.abs(dy) > 5) dragged = true
 						if (dragged) {
 							const s = state(); s.x = bx + dx; s.y = by + dy
-							which === 'fab' ? paintFab() : placePanel()
+							if (which === 'fab') paintFab()
+							else placePanel()
 						}
 					}
 					const up = (e: any) => {
@@ -3908,7 +3909,7 @@ clearTimeout((panel as any)._dshHideT)
 		}
 
 		// Aspect-ratio presets shared by both surfaces (label → height/width).
-		var SIZE_PRESETS = [
+		const SIZE_PRESETS = [
 			{ label: '16:9', ratio: '16:9' },
 			{ label: '4:3', ratio: '4:3' },
 			{ label: '21:9', ratio: '21:9' },
@@ -4236,7 +4237,8 @@ clearTimeout((panel as any)._dshHideT)
 			}, [])
 			const snap = readDraftText(input)
 			const refRe = /@"(picks\/[^"\s]+\.json)"/g
-			let refs: any[] = [], mm
+			const refs: any[] = []
+			let mm
 			while ((mm = refRe.exec(snap)) !== null) refs.push({ file: mm[1], line: mm[0] })
 			try { (window as any).__dshBrowserCdpDeco = { stage: refs.length ? 'rendered' : 'no-refs', refs: refs.length, draftLen: snap.length, sid: sid ? 'yes' : 'no', latch: pickInputActionsLatch.sessionId ? 'yes' : 'no' } } catch (e) {}
 			const loadedState = React.useState({})
@@ -4383,6 +4385,7 @@ clearTimeout((panel as any)._dshHideT)
 				const timer = window.setInterval(function () { setTick(function (n: any) { return n + 1 }) }, 1000)
 				return function () { window.clearInterval(timer) }
 			}, [])
+			let countRefs = 0
 			const refs: any[] = []
 			try {
 				const sessionId = props && props.sessionId !== undefined && props.sessionId !== null ? String(props.sessionId) : null
@@ -4390,7 +4393,7 @@ clearTimeout((panel as any)._dshHideT)
 				if (sid) {
 					const draft = typeof props.getDraft === 'function' ? String(props.getDraft() || '') : ''
 					const refRe = /\[(?:🌐 )?CDP-PICKS/g
-					var countRefs = (draft.match(refRe) || []).length
+					countRefs = (draft.match(refRe) || []).length
 					const refRe2 = /@"(picks\/[^"\s]+\.json)"/g
 					let mm
 					while ((mm = refRe2.exec(draft)) !== null) refs.push({ file: mm[1] })
@@ -4480,7 +4483,7 @@ clearTimeout((panel as any)._dshHideT)
 		// captureInsertion() 是宿主 insertReference CAS 校验的 TokenSpan 唯一
 		// 合法来源，只能在槽位组件 props（SessionStandardProps）里拿到。按
 		// session 配对，切会话后旧 actions 不可跨用。
-		var pickInputActionsLatch: any = { sessionId: null, actions: null }
+		let pickInputActionsLatch: any = { sessionId: null, actions: null }
 		function latchPickInputActions(sessionId: any, actions: any) {
 			if (!sessionId || !actions || typeof actions.captureInsertion !== 'function') return
 			pickInputActionsLatch = { sessionId: String(sessionId), actions: actions }
@@ -4563,7 +4566,8 @@ clearTimeout((panel as any)._dshHideT)
 				// 草稿各引用 → 逐个读归档比对 cdpEndpoint → 命中者原文件重写（token
 				// 不含元素数，草稿无需改动）。
 				const reRef = /@"(picks\/([^"\s]+\.json))"/g
-				let mentions: any[] = [], mm
+				const mentions: any[] = []
+				let mm
 				while ((mm = reRef.exec(draft)) !== null) mentions.push({ token: mm[0], file: mm[2] })
 				void (async function () {
 					try {
@@ -4624,7 +4628,8 @@ clearTimeout((panel as any)._dshHideT)
 				const draft = readDraftText(input)
 				// 同 targetId 覆盖：扫草稿各 picks 引用 → 逐个读归档比对 type+targetId。
 				const reRef = /@"(picks\/([^"\s]+\.json))"/g
-				let mentions: any[] = [], mm
+				const mentions: any[] = []
+				let mm
 				while ((mm = reRef.exec(draft)) !== null) mentions.push(mm[2])
 				let existingFile: any = null
 				for (let i = 0; i < mentions.length; i++) {
