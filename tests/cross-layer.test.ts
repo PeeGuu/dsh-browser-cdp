@@ -9,6 +9,7 @@
 // A guard that is consulted after the click is a guard that has already failed.
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   CROSS_LAYER_CONFLICT,
@@ -92,7 +93,7 @@ describe('reading the desktop half\'s log', () => {
   it('points at the desktop plugin\'s documented audit path', () => {
     // Both halves agree on the path, not on a protocol -- so the path itself is the contract.
     expect(desktopAuditPath({ LOCALAPPDATA: 'C:\\Users\\u\\AppData\\Local' }))
-      .toBe('C:\\Users\\u\\AppData\\Local\\wpm\\audit.log')
+      .toBe(join('C:\\Users\\u\\AppData\\Local', 'wpm', 'audit.log'))
   })
 })
 

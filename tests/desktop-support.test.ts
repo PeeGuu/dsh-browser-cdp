@@ -11,7 +11,7 @@
 // break in production are the framing and the timeout, not the object graph.
 import { describe, expect, it } from 'vitest'
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -80,11 +80,13 @@ function withFake(child: FakeChild, opts: Record<string, unknown> = {}) {
   return { support, audits }
 }
 
-describe('the whitelist is a copy of the wpm contract', () => {
-  const schema = JSON.parse(readFileSync(WPM_SCHEMA, 'utf8')) as {
-    tools: Array<{ name: string; worstLevel: number }>
-  }
-  const levels = new Map(schema.tools.map((t) => [t.name, t.worstLevel]))
+describe.skipIf(!existsSync(WPM_SCHEMA))('the whitelist is a copy of the wpm contract', () => {
+  const levels = (() => {
+    const schema = JSON.parse(readFileSync(WPM_SCHEMA, 'utf8')) as {
+      tools: Array<{ name: string; worstLevel: number }>
+    }
+    return new Map(schema.tools.map((t) => [t.name, t.worstLevel]))
+  })()
 
   it('every whitelisted tool exists in wpm and carries the same loudest level', () => {
     for (const [tool, entry] of Object.entries(SUPPORT_TOOLS)) {

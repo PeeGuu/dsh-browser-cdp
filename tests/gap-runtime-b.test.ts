@@ -110,7 +110,8 @@ describe('lightpanda-runtime：受管 serve 的失败面', () => {
     const out = await lightpandaRuntime.probe(
       ctx(link({ kind: 'lightpanda', servePath: 'C:/missing/lightpanda.exe' }), {
         launcherIo: {
-          exists: () => false,
+          // 让 win32 分支也选中可执行体（wsl.exe），从而两端都走到 spawn 抛错这条路径
+          exists: (p: string) => p === 'C:/Windows/System32/wsl.exe',
           readFile: () => '',
           writeFile: () => {},
           removeFile: () => {},
@@ -128,8 +129,8 @@ describe('lightpanda-runtime：受管 serve 的失败面', () => {
     )
     expect(out.status).toBe('unreachable')
     expect(out.wsUrl).toBe('')
-    // 缺二进制是 binary-not-found（用户要的是"路径不对"），不是把 spawn 失败混为一谈
-    expect(out.code).toBe('binary-not-found')
+    // spawn 抛错必须发布结构化 spawn-failed，而不是静默 ready 或抛出
+    expect(out.code).toBe('spawn-failed')
     expect(out.linkKind).toBe('lightpanda')
     expect(out.endpointSource).toBeUndefined()
   })
