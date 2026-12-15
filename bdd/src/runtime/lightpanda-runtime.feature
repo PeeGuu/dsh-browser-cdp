@@ -1,6 +1,6 @@
 # @bdd-source: src/runtime/lightpanda-runtime.ts
 # @bdd-anchor: lightpandaRuntime
-# @bdd-hash: 56a6db786e2e
+# @bdd-hash: dbb18c887ca1
 
 Feature: runtime/lightpanda-runtime
   作为本仓维护者

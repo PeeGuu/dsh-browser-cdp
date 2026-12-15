@@ -5,7 +5,7 @@
 # @bdd-anchor: createReceiptLedger
 # @bdd-anchor: TabbitWindowTab
 # @bdd-anchor: chooseTabbitWindow
-# @bdd-hash: d14f0efc4fdd
+# @bdd-hash: c4761ca0bd2d
 
 Feature: cdp/tabbit-receipts
   作为本仓维护者

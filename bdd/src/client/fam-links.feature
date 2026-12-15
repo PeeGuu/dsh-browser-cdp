@@ -5,7 +5,7 @@
 # @bdd-anchor: TABBIT_CLI_LABEL
 # @bdd-anchor: OBSCURA_LABEL
 # @bdd-anchor: MOLI_LABEL
-# @bdd-hash: b139ef7f64ca
+# @bdd-hash: c93689f8c72f
 
 Feature: client/fam-links
   作为本仓维护者

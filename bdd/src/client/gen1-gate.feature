@@ -1,6 +1,6 @@
 # @bdd-source: src/client/gen1-gate.ts
 # @bdd-anchor: shouldShowGen1SettingsGear
-# @bdd-hash: 1ad6095440ea
+# @bdd-hash: a7a9d78d8c77
 
 Feature: client/gen1-gate
   作为本仓维护者

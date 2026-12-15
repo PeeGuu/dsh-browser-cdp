@@ -5,7 +5,7 @@
 # @bdd-anchor: bumpQueue
 # @bdd-anchor: noteStatsError
 # @bdd-anchor: StatsSnapshot
-# @bdd-hash: 24f0217cd52d
+# @bdd-hash: 3913c094d9f1
 
 Feature: runtime/stats
   作为本仓维护者

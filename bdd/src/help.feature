@@ -1,6 +1,6 @@
 # @bdd-source: src/help.ts
 # @bdd-anchor: EGO_HELP_INDEX
-# @bdd-hash: 7c95bbfbcdd1
+# @bdd-hash: c8f685c6ae77
 
 Feature: help
   作为本仓维护者

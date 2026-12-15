@@ -5,7 +5,7 @@
 # @bdd-anchor: instanceKey
 # @bdd-anchor: isLoopbackHost
 # @bdd-anchor: EndpointResolverPaths
-# @bdd-hash: 016d396264f4
+# @bdd-hash: efaf2ec9086d
 
 Feature: worker/endpoint-authority
   作为本仓维护者

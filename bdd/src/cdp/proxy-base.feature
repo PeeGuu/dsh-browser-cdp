@@ -1,6 +1,6 @@
 # @bdd-source: src/cdp/proxy-base.ts
 # @bdd-anchor: proxyBase
-# @bdd-hash: 94b816160ed2
+# @bdd-hash: b25631b322c3
 
 Feature: cdp/proxy-base
   作为本仓维护者

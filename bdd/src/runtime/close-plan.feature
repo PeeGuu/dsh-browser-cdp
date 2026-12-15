@@ -2,7 +2,7 @@
 # @bdd-anchor: CloseTaskCandidate
 # @bdd-anchor: CLOSE_SCRATCH_TASK
 # @bdd-anchor: planCloseTasks
-# @bdd-hash: 820857df00e9
+# @bdd-hash: 69a6bc4af35c
 
 Feature: runtime/close-plan
   作为本仓维护者

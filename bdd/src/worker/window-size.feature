@@ -5,7 +5,7 @@
 # @bdd-anchor: MAX_VIEWPORT_WIDTH
 # @bdd-anchor: MAX_VIEWPORT_HEIGHT
 # @bdd-anchor: clampViewportSize
-# @bdd-hash: 5882918ed9c4
+# @bdd-hash: 9523073417e5
 
 Feature: worker/window-size
   作为本仓维护者

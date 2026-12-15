@@ -1,7 +1,7 @@
 # @bdd-source: src/runtime/tabbit-runtime.ts
 # @bdd-anchor: setTabbitExecutor
 # @bdd-anchor: tabbitRuntime
-# @bdd-hash: b0632a4c7b31
+# @bdd-hash: 2f4c427be397
 
 Feature: runtime/tabbit-runtime
   作为本仓维护者
