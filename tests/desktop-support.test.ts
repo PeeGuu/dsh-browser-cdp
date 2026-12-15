@@ -80,15 +80,18 @@ function withFake(child: FakeChild, opts: Record<string, unknown> = {}) {
   return { support, audits }
 }
 
-describe.skipIf(!existsSync(WPM_SCHEMA))('the whitelist is a copy of the wpm contract', () => {
-  const levels = (() => {
-    const schema = JSON.parse(readFileSync(WPM_SCHEMA, 'utf8')) as {
-      tools: Array<{ name: string; worstLevel: number }>
-    }
-    return new Map(schema.tools.map((t) => [t.name, t.worstLevel]))
-  })()
+describe('the whitelist is a copy of the wpm contract', () => {
+  const hasSchema = existsSync(WPM_SCHEMA)
+  const levels = hasSchema
+    ? (() => {
+        const schema = JSON.parse(readFileSync(WPM_SCHEMA, 'utf8')) as {
+          tools: Array<{ name: string; worstLevel: number }>
+        }
+        return new Map(schema.tools.map((t) => [t.name, t.worstLevel]))
+      })()
+    : new Map<string, number>()
 
-  it('every whitelisted tool exists in wpm and carries the same loudest level', () => {
+  it.skipIf(!hasSchema)('every whitelisted tool exists in wpm and carries the same loudest level', () => {
     for (const [tool, entry] of Object.entries(SUPPORT_TOOLS)) {
       expect(levels.has(tool), `${tool} is whitelisted but wpm does not have it`).toBe(true)
       expect(entry.worstLevel, `${tool} loudest level drifted from the wpm contract`).toBe(
