@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import type { SpawnReq, ToolHandle, WhenFn } from "./_mount-harness.ts";
+import type { EgoContext } from "../src/types.ts";
 import { fileURLToPath } from "node:url";
 import { apply } from "../src/index.ts";
 import { defaultAttachCache } from "../src/cdp-targets.ts";
@@ -21,9 +23,9 @@ const mountTabbit = (initialPayload: Record<string, unknown> = { ok: true }) => 
   // 非 null 时，nodejs 回执改为降级形态，`resource` 按 pages 逐页回。
   let overflow: { resourceId: string; byteLength: number; pages: Array<{ data: string; nextOffset: number; eof: boolean }> } | null = null;
   let overflowPage = 0;
-  const handles = new Map<string, any>();
+  const handles = new Map<string, ToolHandle>();
   /** 宿主的 when 谓词（注册面固定后，可见性由它判定）。 */
-  const whens = new Map<string, (c: any) => boolean>();
+  const whens = new Map<string, WhenFn>();
   const calls: Array<{ argv: string[]; stdin: string }> = [];
   const reader = (text: string) => ({ readFrom: () => ({ text, nextOffset: text.length, lossy: false }) });
   const ROOT = { id: "agent-root", session: { id: "root", header: { delegationDepth: 0 } } };
@@ -32,18 +34,18 @@ const mountTabbit = (initialPayload: Record<string, unknown> = { ok: true }) => 
     const when = whens.get(name);
     return when ? when({ agent: ROOT, modelSelection: { provider: "x", model: "y" }, signal: new AbortController().signal }) : true;
   };
-  const ctx: any = {
+  const ctx = {
     tools: {
       // 现代宿主：step 时激活解析器存在 → when 可用。
       resolve: () => ({ dispose() {}, view: () => new Map() }),
-      register: (tool: any, options?: { when?: (c: any) => boolean }) => {
+      register: (tool: ToolHandle, options?: { when?: WhenFn }) => {
         handles.set(tool.name, tool);
         if (typeof options?.when === "function") whens.set(tool.name, options.when);
         return () => {};
       },
     },
     subprocess: {
-      spawn: (req: any) => {
+      spawn: (req: SpawnReq) => {
         const argv = (req?.argv ?? []) as string[];
         calls.push({ argv, stdin: (req?.stdio?.stdin?.data ?? "") as string });
         // tabbit-cli 的回执：成功时 {status, result:{value}}；溢出时 result 只有
@@ -81,7 +83,7 @@ const mountTabbit = (initialPayload: Record<string, unknown> = { ok: true }) => 
       }
     },
     logger: { info() {}, warn() {}, error() {} },
-  };
+  } as unknown as EgoContext;
   apply(ctx, {
     toolInjection: "always",
     links: [{ id: "tb", kind: "tabbit-cli", label: "Tabbit", enabled: true, cliPath: CLI_STANDIN }],
@@ -89,7 +91,7 @@ const mountTabbit = (initialPayload: Record<string, unknown> = { ok: true }) => 
   } as never);
   const run = async (name: string, args: Record<string, unknown>) => {
     const before = calls.length;
-    const value = await handles.get(name).execute(args, {});
+    const value = await handles.get(name)!.execute(args, {});
     return { value, call: calls[calls.length - 1], spawned: calls.length > before };
   };
   return { run, handles, calls, visible, visibleNames: () => [...handles.keys()].filter((n) => visible(n)), setPayload: (p: Record<string, unknown>) => { payload = p }, setFailure: (f: { code: string; message: string } | null) => { failure = f }, setOverflow: (o: typeof overflow) => { overflow = o; overflowPage = 0 } };
@@ -211,11 +213,11 @@ describe("tabbit output contract conformance", () => {
     bcdp_script: ["ok", "stdout", "stderr", "output", "result", "durationMs", "timedOut", "error", "backend", "resultTruncated", "hint", ...FAILURE_KEYS],
   };
 
-  const check = (tool: string, label: string, value: any) => {
+  const check = (tool: string, label: string, value: unknown) => {
     const declared = new Set(DECLARED[tool]);
-    expect(Object.keys(value).filter((k) => !declared.has(k)), `${label} 发了未声明的 key`).toEqual([]);
+    expect(Object.keys(value as Record<string, unknown>).filter((k) => !declared.has(k)), `${label} 发了未声明的 key`).toEqual([]);
     if (tool === "bcdp_script") {
-      expect(value.stdout, `${label} 的 required stdout`).toBeTypeOf("string");
+      expect((value as { stdout?: unknown }).stdout, `${label} 的 required stdout`).toBeTypeOf("string");
       expect(value, `${label} 缺 result`).toHaveProperty("result");
     }
   };
@@ -293,7 +295,7 @@ describe("bcdp_snapshot on the tabbit backend", () => {
     // 被声明」钉成闸门，防止再出现实现与接口面脱节的同类回归。
     const m = mountTabbit();
     // 注册句柄上的 parameters 是 schemastery 包装后的对象 schema，真实参数表在 properties。
-    const props = m.handles.get("bcdp_snapshot").parameters.properties;
+    const props = (m.handles.get("bcdp_snapshot")?.parameters?.properties ?? {}) as Record<string, { type?: unknown }>;
     expect(props).toHaveProperty("maxChars");
     expect(props.maxChars.type).toBe("integer");
   });
@@ -402,8 +404,9 @@ describe("bcdp_status reports the channel and the injection face", () => {
     expect(value).toMatchObject({ backendKind: "tabbit-cli" });
     // 1.27.1: status 与 doctor 同口径——都是 obscuraFontLine 的输出，不是第二份拼装。
     expect(String(value.fonts)).toContain("obscura fonts:");
-    expect(typeof value.toolFace.live).toBe("number");
-    expect(typeof value.toolFace.sealed).toBe("number");
+    const face = (value as { toolFace?: { live?: number; sealed?: number } }).toolFace ?? {};
+    expect(typeof face.live).toBe("number");
+    expect(typeof face.sealed).toBe("number");
     // 工具「不在列表」时唯一的解释渠道：说明哪些被 kind 收窄了、怎么兜底。
     expect(String(value.guidance)).toContain("sealed (not broken)");
     expect(String(value.guidance)).toContain("bcdp_js");
@@ -436,9 +439,10 @@ describe("bcdp_status reports the channel and the injection face", () => {
     const { run, handles, visible, visibleNames } = mountTabbit();
     const { value } = await run("bcdp_status", {});
     expect(handles.size).toBe(38);
-    expect(value.toolFace.live).toBe(visibleNames().length);
+    const face = (value as { toolFace?: { live?: number; sealed?: number } }).toolFace ?? {};
+    expect(face.live).toBe(visibleNames().length);
     // 1.21.0: bcdp_vault (session) + bcdp_proxy (act) join the surface.
-    expect(value.toolFace.live + value.toolFace.sealed).toBe(38);
+    expect((face.live ?? 0) + (face.sealed ?? 0)).toBe(38);
     expect(visible("bcdp_cdp")).toBe(false);
     expect(visible("bcdp_download")).toBe(false);
   });

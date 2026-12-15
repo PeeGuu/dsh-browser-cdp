@@ -9,7 +9,7 @@
 //                      assert via its CDP, then clean the test cookies out.
 //
 // Run: EGO_E2E=1 pnpm vitest run tests/login-import-e2e.test.ts
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { spawn as cpSpawn, execFileSync } from "node:child_process";
 import { readFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

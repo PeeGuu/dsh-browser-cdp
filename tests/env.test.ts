@@ -29,7 +29,6 @@ describe("resolveEgoEnv (Windows)", () => {
   });
 
   it("sets EGO_LINUX_CHROME to the found binary path (not the wrapper) on Windows", () => {
-    const fakeChrome = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
     const env = resolveEgoEnv(
       {},
       {
@@ -417,7 +416,7 @@ describe("runtime paths.mjs (platform-aware)", () => {
     // paths.mjs reads process.platform at import time, so on a Windows host
     // it should use %LOCALAPPDATA%\ego-lite-linux.
     if (process.platform !== "win32") return;
-    // @ts-ignore — runtime .mjs is excluded from tsconfig
+    // @ts-expect-error — runtime .mjs is excluded from tsconfig
     const mod = await import("../runtime/ego-linux/src/paths.mjs");
     expect(
       mod.DATA_DIR.includes("ego-lite-linux"),

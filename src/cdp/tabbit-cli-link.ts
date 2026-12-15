@@ -17,7 +17,7 @@
 
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { SubprocessService, SubprocessHandle, CollectReader } from '../types.ts'
+import type { SubprocessService } from '../types.ts'
 import { readAll } from '../util.ts'
 import { CAPTURE_DEADLINE_MS } from './page.ts'
 
@@ -128,10 +128,13 @@ export function parseTabbitReceipt(stdout: string): TabbitReceipt {
   }
   const obj = parsed!
   const status = String(obj.status ?? 'failed') as TabbitReceipt['status']
-  const requestId = typeof obj.requestId === 'string' ? obj.requestId : (typeof (obj.result as any)?.requestId === 'string' ? (obj.result as any).requestId : undefined)
+  const resultAt = obj.result as
+    { requestId?: unknown; error?: unknown; acquisition?: { tabIds?: unknown }; value?: unknown } | undefined
+  const requestId = typeof obj.requestId === 'string' ? obj.requestId
+    : typeof resultAt?.requestId === 'string' ? resultAt.requestId : undefined
   // Acquisition lives NEXT TO `result.value`, not inside it, so the tab ids have
   // to be lifted out here or they are lost for every caller.
-  const acqTabs = (obj.result as any)?.acquisition?.tabIds
+  const acqTabs = resultAt?.acquisition?.tabIds
   const tabIds = Array.isArray(acqTabs)
     ? acqTabs.filter((n: unknown): n is number => typeof n === 'number')
     : undefined
@@ -151,7 +154,7 @@ export function parseTabbitReceipt(stdout: string): TabbitReceipt {
   // 模型拿不到任何可行动信息，只能盲重试。
   const errObj = obj.error as { message?: unknown; code?: unknown } | undefined
   const errMsg = typeof obj.error === 'string' ? obj.error
-    : typeof (obj.result as any)?.error === 'string' ? (obj.result as any).error
+    : typeof resultAt?.error === 'string' ? resultAt.error
     : typeof errObj?.message === 'string' ? errObj.message
     : typeof obj.message === 'string' ? obj.message
     : 'unknown error'

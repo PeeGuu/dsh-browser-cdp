@@ -4377,8 +4377,7 @@ var CaptureManager = class {
 					code: fallbackReason ? "ffmpeg-fallback-cdp" : null,
 					message: fallbackReason || null
 				});
-				let candidate;
-				candidate = factory({
+				const candidate = factory({
 					generation,
 					onStatus: (status) => {
 						if (this.backend !== candidate || this.generation !== generation) return;
@@ -4447,10 +4446,6 @@ var CaptureManager = class {
 			targetId: this.targetId,
 			targetIds: this.backend.targetIds?.() ?? effective
 		});
-	}
-	async #activate(backendName, targetId, force = false) {
-		if (!force && this.backend && this.backendName === backendName && this.targetId === targetId) return;
-		await this.#ensureWatched(backendName, [targetId]);
 	}
 	async #stopBackend(reason = "stopped") {
 		const backend = this.backend;
@@ -5907,6 +5902,11 @@ function classifyPickError(code) {
 }
 
 //#endregion
+//#region src/worker/pick-result-schema.ts
+/** The id a pick result cites. Stable: a reader can grep for it in either repository's docs. */
+const PICK_RESULT_SCHEMA_REF = "bcdp-pick-result/1";
+
+//#endregion
 //#region src/worker/pick-ui.ts
 const PICK_BINDING = "__dshPickAction";
 async function evaluate(call, sessionId, expression) {
@@ -6281,6 +6281,7 @@ var PickChannel = class {
 				...semantics,
 				name: displayName
 			}),
+			schemaRef: PICK_RESULT_SCHEMA_REF,
 			source: {
 				endpoint: this.#getEndpoint ? this.#getEndpoint() : "",
 				targetId,
@@ -6702,7 +6703,7 @@ function stateRecord(raw, source, fresh) {
 function envCandidate(env) {
 	const raw = env.EGO_LINUX_CDP_URL;
 	if (!raw) return null;
-	let parsed = null;
+	let parsed;
 	try {
 		parsed = new URL(raw);
 	} catch {
@@ -8112,7 +8113,7 @@ async function main() {
 						chromeFrameCache.set(targetId, cf);
 					}
 					const cur = cf.viewport;
-					let width = typeof body.width === "number" && Number.isFinite(body.width) ? body.width : typeof body.delta === "number" && Number.isFinite(body.delta) ? widthWithDelta(cur.width, body.delta) : cur.width;
+					const width = typeof body.width === "number" && Number.isFinite(body.width) ? body.width : typeof body.delta === "number" && Number.isFinite(body.delta) ? widthWithDelta(cur.width, body.delta) : cur.width;
 					let height = typeof body.height === "number" && Number.isFinite(body.height) ? body.height : typeof body.dy === "number" && Number.isFinite(body.dy) ? cur.height + body.dy : cur.height;
 					if (typeof body.aspect === "string" && body.aspect !== "") height = aspectHeight(width, body.aspect, height);
 					const clamped = clampViewportSize(width, height);

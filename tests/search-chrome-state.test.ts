@@ -8,7 +8,6 @@
 // 决定（不信本次请求参数），第三者由 `quickSearchSlotStatus` 覆盖（池视图的 `slots`
 // 契约是「只列在跑的槽」，rc.4 单测钉着这条，不在这里改）。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { EventEmitter } from 'node:events'
 import { spawn as realSpawn, type ChildProcess } from 'node:child_process'
 import { createServer, type Server } from 'node:http'
 import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises'

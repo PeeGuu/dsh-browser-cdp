@@ -79,7 +79,7 @@ describe('moli binary discovery', () => {
   })
 
   it('walks PATH before the platform install roots', () => {
-    const onPath = join('C:/tools', 'moli.exe')
+    const onPath = join('C:\\tools', 'moli.exe')
     expect(discoverMoliBinary('', 'win32', existsFor([onPath, 'C:/Program Files/moli/moli.exe']), 'C:\\Windows;C:\\tools')).toBe(onPath)
   })
 

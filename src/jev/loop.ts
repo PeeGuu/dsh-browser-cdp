@@ -324,7 +324,6 @@ const DEFAULT_UNCLEAR_LIMIT = 3
 const DEFAULT_STALLED_LIMIT = 3
 
 /** Node names that mean "this candidate is not the one". Excluded when chosen. */
-const isNonAction = (choice: string): boolean => choice === 'no_action' || choice === 'none'
 
 /**
  * Run the loop.

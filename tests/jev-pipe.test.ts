@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildFrame, type Frame } from '../src/jev/frame.ts'
-import { RuleJudgeProvider, type JudgeChainResult, type JudgeResponse } from '../src/jev/judge.ts'
+import { RuleJudgeProvider, type JudgeResponse } from '../src/jev/judge.ts'
 import type { IntentSpec } from '../src/jev/prompt.ts'
 import {
   CONTROL_OPTION_COUNT,

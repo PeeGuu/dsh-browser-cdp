@@ -1,4 +1,7 @@
 import { describe, it, expect } from "vitest";
+import type { EgoContext } from "../src/types.ts";
+type CastCfg = Parameters<typeof initCastServer>[1];
+type CastBridge = Parameters<typeof initCastServer>[2];
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { initCastServer, EGO_SPACES_ROUTE } from "../src/cast-server.ts";
@@ -10,8 +13,8 @@ import type { CliFramePoller } from "../src/cast/cli-frame-poller.ts"
 // fence that throws) so the carry-over can never silently become "open".
 process.env.EGO_LINUX_STATE_DIR = join(tmpdir(), `bcdp-trust-fence-test-${Date.now()}-${Math.random().toString(36).slice(2)}`)
 
-const AUTHED = { headers: { cookie: "dsh-auth-abc=1" } } as any
-const ANON = { headers: { cookie: "" } } as any
+const AUTHED = { headers: { cookie: "dsh-auth-abc=1" } }
+const ANON = { headers: { cookie: "" } }
 
 class MockRes {
   statusCode = 0
@@ -46,9 +49,9 @@ function mount(connection: unknown | (() => unknown)): Handlers {
     subprocess: { spawn: () => { throw new Error("no subprocess under test") } },
     effect: () => {},
     logger: { info: () => {}, warn: () => {} },
-  } as any
-  initCastServer(ctx, { captureBackend: "auto", streamProfile: "balanced" } as any,
-    { onChange: () => () => {}, source: () => ({}) } as any, null, undefined, undefined, offPoller)
+  } as unknown as EgoContext
+  initCastServer(ctx, { captureBackend: "auto", streamProfile: "balanced" } as unknown as CastCfg,
+    { onChange: () => () => {}, source: () => ({}) } as unknown as CastBridge, null, undefined, undefined, offPoller)
   return handlers
 }
 
@@ -109,7 +112,7 @@ describe("cast-server trust fence asks the host connection service (#21)", () =>
   it("picks the host service up when it mounts after this plugin", async () => {
     // Load order must not freeze the legacy path: ctx.get answers undefined
     // until the connection plugin exists, so the lookup is per-request.
-    let host: unknown
+    let host: unknown = undefined
     const h = mount(() => host)
     const before = new MockRes()
     await h[EGO_SPACES_ROUTE](ANON, before)

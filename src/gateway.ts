@@ -58,17 +58,6 @@ const API_PREFIX = '/bcdp/api'
  * expanded text must not flood the input). Plugin-namespaced subdir under
  * the same state root the cast worker uses.
  */
-function picksDir(): string {
-  const e = process.env
-  const isWin = process.platform === 'win32'
-  const home = e.HOME || e.USERPROFILE || (isWin ? e.LOCALAPPDATA || '' : '/root')
-  const stateHome = e.EGO_LINUX_STATE_DIR || (isWin
-    ? (e.LOCALAPPDATA || `${home}\\AppData\\Local`)
-    : (e.XDG_STATE_HOME || `${home}/.local/state`))
-  return stateHome.endsWith('ego-lite-linux')
-    ? resolve(stateHome, 'picks')
-    : resolve(stateHome, 'ego-lite-linux', 'picks')
-}
 
 /** Config keys the `set` endpoint accepts (allow-list; unknown keys are dropped). */
 const ALLOWED_KEYS = new Set<string>([
@@ -116,10 +105,6 @@ interface EnvelopeOk<T> { ok: true; value: T }
 interface EnvelopeError { ok: false; error: { code: string; message: string } }
 type Envelope<T> = EnvelopeOk<T> | EnvelopeError
 
-interface SetResult {
-  config: ResolvedConfig
-  ffmpegStatus: FfmpegStatus | null
-}
 
 interface GetResult {
   config: ResolvedConfig
@@ -390,30 +375,6 @@ export function registerEgoBrowserGateway(
  * JSON. Unknown keys are dropped (the settings service is non-strict and
  * would otherwise store them). String keys (chromePath) are accepted.
  */
-function extractPatch(body: unknown): Record<string, unknown> {
-  if (!isObject(body)) return {}
-  const raw = Reflect.get(body as object, 'patch')
-  if (!isObject(raw)) return {}
-  const normalized: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-    if (!isWritableConfigKey(key)) continue
-    if (value === null || value === undefined) continue
-    if (typeof value === 'string') {
-      normalized[key] = value
-    } else if (typeof value === 'boolean') {
-      normalized[key] = value
-    } else if (typeof value === 'number' && Number.isFinite(value)) {
-      normalized[key] = value
-    } else if (Array.isArray(value)) {
-      // CDP target sequence (and any other array field) is persisted verbatim
-      // after a JSON-safety pass so a hand-corrupted row cannot inject a
-      // function/class into the settings layer.
-      const safe = sanitizeJsonArray(value)
-      if (safe !== null) normalized[key] = safe
-    }
-  }
-  return normalized
-}
 
 /**
  * Keep only JSON-safe primitives (string/number/boolean), arrays, and plain
@@ -421,45 +382,6 @@ function extractPatch(body: unknown): Record<string, unknown> {
  * the value is safe to hand to the settings service. Returns null for a value
  * that could not be made safe.
  */
-function sanitizeJsonArray(value: unknown): unknown[] | null {
-  if (!Array.isArray(value)) return null
-  const out: unknown[] = []
-  for (const item of value) {
-    if (item === null || item === undefined) {
-      out.push(null)
-    } else if (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean') {
-      out.push(item)
-    } else if (Array.isArray(item)) {
-      const inner = sanitizeJsonArray(item)
-      if (inner === null) return null
-      out.push(inner)
-    } else if (isObject(item)) {
-      const obj: Record<string, unknown> = {}
-      for (const [k, v] of Object.entries(item)) {
-        if (v === null || v === undefined) {
-          obj[k] = null
-        } else if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
-          obj[k] = v
-        } else if (Array.isArray(v)) {
-          const inner = sanitizeJsonArray(v)
-          if (inner === null) return null
-          obj[k] = inner
-        } else if (isObject(v)) {
-          const innerObj = sanitizeJsonArray([v])
-          if (innerObj === null) return null
-          obj[k] = innerObj[0]
-        } else {
-          // drop unsafe leaf (function, etc.)
-          obj[k] = null
-        }
-      }
-      out.push(obj)
-    } else {
-      return null
-    }
-  }
-  return out
-}
 
 /** Read and parse a JSON body from a node:http request. */
 async function readJsonBody(req: IncomingMessage, maxBytes = 16384): Promise<Record<string, unknown>> {
@@ -494,6 +416,3 @@ function envelopeError(code: string, message: string): EnvelopeError {
 }
 
 /** Narrow unknown to a non-null object. */
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}

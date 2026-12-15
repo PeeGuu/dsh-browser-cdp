@@ -32,6 +32,7 @@ import {
 } from '../cdp/page.ts'
 import { boxModel, describeNode, flattenAxTree, accessibilityTree, nodeAtPoint, readNodeText } from '../cdp/dom.ts'
 import { classifyPickError } from './pick-contract.ts'
+import { PICK_RESULT_SCHEMA_REF } from './pick-result-schema.ts'
 import { PICK_BINDING, confirmPickUi, parsePickAction, removePickUi, showPickUi, type PickAction, type PickUiLabels } from './pick-ui.ts'
 
 /** The rich identity R6 serialises and the panel draws a frame around. */
@@ -48,6 +49,12 @@ export interface PickElement {
   documentRect: { x: number; y: number; width: number; height: number } | null
   /** Single-line serialisation fed to the conversation. */
   describe: string
+  /**
+   * WHICH CONTRACT this result satisfies (G-03 half-fill). A name, not a channel: a reader resolves it
+   * through docs/pick-contract.md, and the doc test compares that document against PICK_RESULT_FIELDS.
+   * Present from this version on; consumers that predate it simply ignore an unknown key.
+   */
+  schemaRef: string
   /** Where this element lives — lets the agent find it in the DOM again. */
   source?: {
     /** CDP connection origin (e.g. ws://host:port) the page belongs to. */
@@ -287,6 +294,7 @@ export class PickChannel {
       rect: box.ok ? box.rect : null,
       documentRect: box.ok ? box.documentRect : null,
       describe: describeElement({ ...semantics, name: displayName }),
+      schemaRef: PICK_RESULT_SCHEMA_REF,
       source: {
         endpoint: this.#getEndpoint ? this.#getEndpoint() : '',
         targetId,

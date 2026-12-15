@@ -7,6 +7,10 @@
 // The third branch is the honest-degradation one: a write that CANNOT land must
 // still let the action through and say `audit: "unlogged"` in the response.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { EgoContext } from "../src/types.ts";
+type CastCfg = Parameters<typeof initCastServer>[1];
+type CastBridge = Parameters<typeof initCastServer>[2];
+type CastPanelActions = Parameters<typeof initCastServer>[7];
 import { join } from 'node:path'
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -16,7 +20,6 @@ import {
   payloadLength,
   recordPanelAction,
   refusalReason,
-  routeAuditSite,
   withAudit,
 } from '../src/cast/panel-audit-wire.ts'
 import { initCastServer, EGO_CLOSE_ROUTE, EGO_INPUT_ROUTE } from '../src/cast-server.ts'
@@ -25,17 +28,24 @@ import { initCastServer, EGO_CLOSE_ROUTE, EGO_INPUT_ROUTE } from '../src/cast-se
 // somewhere that can never hold one so a live worker cannot answer for the test.
 process.env.EGO_LINUX_STATE_DIR = join(tmpdir(), `bcdp-panel-audit-state-${Date.now()}`)
 
-const ORIGINAL_HOME = process.env.USERPROFILE
+// The audit root is resolved as `HOME || USERPROFILE || homedir()` (src/cast-server.ts),
+// so BOTH variables have to move: on a Linux CI runner `HOME` is already set and
+// wins over USERPROFILE, which is why pointing USERPROFILE alone left the log in the
+// runner's real home and made every read below ENOENT.
+const ORIGINAL = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE }
 let home = ''
 
 beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), 'bcdp-panel-audit-'))
   process.env.USERPROFILE = home
+  process.env.HOME = home
 })
 
 afterEach(() => {
-  if (ORIGINAL_HOME === undefined) delete process.env.USERPROFILE
-  else process.env.USERPROFILE = ORIGINAL_HOME
+  for (const [key, original] of Object.entries(ORIGINAL) as Array<['HOME' | 'USERPROFILE', string | undefined]>) {
+    if (original === undefined) delete process.env[key]
+    else process.env[key] = original
+  }
 })
 
 function auditLines(): Array<Record<string, unknown>> {
@@ -159,16 +169,16 @@ function mount(opts: { closeCliTab?: (targetId: string) => Promise<{ ok: boolean
     subprocess: { spawn: () => { throw new Error('no subprocess under test') } },
     effect: () => {},
     logger: { info: () => {}, warn: () => {} },
-  } as any
+  } as unknown as EgoContext
   initCastServer(
     ctx,
-    { captureBackend: 'auto', streamProfile: 'balanced' } as any,
-    { onChange: () => () => {}, source: () => ({}) } as any,
+    { captureBackend: 'auto', streamProfile: 'balanced' } as unknown as CastCfg,
+    { onChange: () => () => {}, source: () => ({}) } as unknown as CastBridge,
     null,
     undefined,
     undefined,
     null,
-    (opts.panelActions ?? null) as any,
+    (opts.panelActions ?? null) as unknown as CastPanelActions,
     null,
     opts.closeCliTab,
   )
@@ -235,6 +245,7 @@ describe('a failed write degrades honestly', () => {
     mkdirSync(home, { recursive: true })
     writeFileSync(blocker, 'x')
     process.env.USERPROFILE = blocker
+    process.env.HOME = blocker
 
     const h = mount({ closeCliTab: async () => ({ ok: true, reason: 'closed' }) })
     const res = new MockRes()

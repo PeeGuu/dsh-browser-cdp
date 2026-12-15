@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import type { ToolHandle } from "./_mount-harness.ts";
 import { apply } from "../src/index.ts";
 import { TIER_MEMBERS } from "../src/toolTiers.ts";
 import { TABBIT_CLI_SUPPORTED } from "../src/toolKinds.ts";
@@ -19,8 +20,8 @@ const mount = (config: Record<string, unknown> = {}) => {
   return { ...h, config };
 };
 
-const pulse = async (m: { handles: Map<string, any> }, sessionId: string) => {
-  await m.handles.get("bcdp_help").execute({}, { agent: agentOf(sessionId) });
+const pulse = async (m: { handles: Map<string, ToolHandle> }, sessionId: string) => {
+  await m.handles.get("bcdp_help")!.execute({}, { agent: agentOf(sessionId) });
 };
 
 const ALL_TIERS = () => [
@@ -87,7 +88,7 @@ describe("per-session unlock depth", () => {
 
   it("an entry call with no session does not unlock anyone", async () => {
     const m = mount();
-    await m.handles.get("bcdp_help").execute({}, {});
+    await m.handles.get("bcdp_help")!.execute({}, {});
     expect(sees(m, agentOf("A"))).toEqual([...TIER_MEMBERS.core]);
   });
 });

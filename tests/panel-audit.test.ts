@@ -45,12 +45,12 @@ describe('auditLine', () => {
   })
 
   it('stamps the writer clock when the caller has none', () => {
-    const { ts, ...rest } = ENTRY
+    const { ts: _ts, ...rest } = ENTRY
     expect(JSON.parse(auditLine(rest as PanelAuditEntry, 1234)).ts).toBe(1234)
   })
 
   it('defaults actor to human -- an unattributed write must not read as an agent action', () => {
-    const { actor, ...rest } = ENTRY
+    const { actor: _actor, ...rest } = ENTRY
     expect(JSON.parse(auditLine(rest as PanelAuditEntry, 1)).actor).toBe('human')
   })
 
@@ -82,7 +82,7 @@ describe('truncation', () => {
 describe('appendPanelAudit', () => {
   it('writes to the plugin-owned path, and to the injected directory in tests', () => {
     const written: Array<[string, string]> = []
-    const { ts, ...noTs } = ENTRY
+    const { ts: _ts, ...noTs } = ENTRY
     const res = appendPanelAudit(noTs as PanelAuditEntry, {
       dir: '/tmp/panel-test',
       now: () => 99,

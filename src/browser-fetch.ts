@@ -32,7 +32,7 @@ import { defaultLauncherStatePath } from './cdp/launcher.ts'
 import { resolveEgoStateDir } from './login-import.ts'
 import { CdpClient } from './worker/cdp-client.ts'
 import { HUMAN_CHECK_PROBE } from './captcha.ts'
-import { ensureQuickSearchChrome, escalateQuickSearchChromeToHeaded, noteQuickSearchSuccess, normalizeQuickSearchWindowMode, quickSearchStartsWithHeadless, type ChromeSlotKey, type QuickSearchWindowMode } from './search-chrome.ts'
+import { ensureQuickSearchChrome, escalateQuickSearchChromeToHeaded, noteQuickSearchSuccess, normalizeQuickSearchWindowMode, type ChromeSlotKey, type QuickSearchWindowMode } from './search-chrome.ts'
 
 // ── contract ─────────────────────────────────────────────────────────────────
 

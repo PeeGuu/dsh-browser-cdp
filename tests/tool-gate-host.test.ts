@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import type { ToolHandle } from "./_mount-harness.ts";
 import { apply } from "../src/index.ts";
 import { TIER_MEMBERS } from "../src/toolTiers.ts";
 import { agentOf, makeHarness, sees } from "./_mount-harness.ts";
@@ -9,8 +10,8 @@ const mount = (config: Record<string, unknown> = {}) => {
   return h;
 };
 
-const pulse = async (m: { handles: Map<string, any> }, sessionId?: string) => {
-  await m.handles.get("bcdp_help").execute({}, sessionId === undefined ? {} : { agent: agentOf(sessionId) });
+const pulse = async (m: { handles: Map<string, ToolHandle> }, sessionId?: string) => {
+  await m.handles.get("bcdp_help")!.execute({}, sessionId === undefined ? {} : { agent: agentOf(sessionId) });
 };
 
 describe("registration face is fixed (R3)", () => {
@@ -70,7 +71,7 @@ describe("legacy host degrades loudly (R5)", () => {
     const h = makeHarness();
     // 老宿主形态：没有 step 时激活解析器，register 只声明一个形参。
     h.ctx.tools = {
-      register: (tool: any) => {
+      register: (tool: ToolHandle) => {
         h.registered.push(tool.name);
         h.handles.set(tool.name, tool);
         return () => {};
@@ -88,21 +89,21 @@ describe("legacy host degrades loudly (R5)", () => {
   it("doctor reports mode=legacy on such a host", async () => {
     const h = makeHarness();
     h.ctx.tools = {
-      register: (tool: any) => {
+      register: (tool: ToolHandle) => {
         h.registered.push(tool.name);
         h.handles.set(tool.name, tool);
         return () => {};
       },
     };
     apply(h.ctx, { toolInjection: "always" } as never);
-    const report = await h.handles.get("bcdp_doctor").execute({}, { agent: agentOf("A") });
+    const report = await h.handles.get("bcdp_doctor")!.execute({}, { agent: agentOf("A") });
     expect(String(report.report)).toContain("tool gate: mode=legacy");
   });
 
   it("doctor reports mode=when on a modern host, with session depth", async () => {
     const m = mount({ toolInjection: "always" });
     await pulse(m, "A");
-    const report = await m.handles.get("bcdp_doctor").execute({}, { agent: agentOf("A") });
+    const report = await m.handles.get("bcdp_doctor")!.execute({}, { agent: agentOf("A") });
     const text = String(report.report);
     expect(text).toContain("tool gate: mode=when");
     expect(text).toContain("subagent=off");

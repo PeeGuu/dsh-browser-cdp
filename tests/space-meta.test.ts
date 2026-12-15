@@ -187,7 +187,7 @@ describe('spaces 尾部合并：连推压成一次', () => {
 
   it('连推 5 条相同内容 → 只 flush 1 次（验收：store.update ≤2）', () => {
     const flush = vi.fn()
-    const coalescer = createSpacesCoalescer<any[]>(flush)
+    const coalescer = createSpacesCoalescer<unknown[]>(flush)
     for (let i = 0; i < 5; i += 1) coalescer.push([{ targetId: 't-1' }])
     expect(flush).not.toHaveBeenCalled()
     vi.advanceTimersByTime(300)
@@ -197,7 +197,7 @@ describe('spaces 尾部合并：连推压成一次', () => {
 
   it('最后一条赢：中间态被丢弃，尾部一定到达', () => {
     const flush = vi.fn()
-    const coalescer = createSpacesCoalescer<any[]>(flush)
+    const coalescer = createSpacesCoalescer<unknown[]>(flush)
     coalescer.push([{ targetId: 'a' }])
     coalescer.push([{ targetId: 'b' }])
     vi.advanceTimersByTime(300)
@@ -207,7 +207,7 @@ describe('spaces 尾部合并：连推压成一次', () => {
 
   it('静默 300ms 之后的新一条会重新开窗（不是永久吞掉）', () => {
     const flush = vi.fn()
-    const coalescer = createSpacesCoalescer<any[]>(flush)
+    const coalescer = createSpacesCoalescer<unknown[]>(flush)
     coalescer.push([{ targetId: 'a' }])
     vi.advanceTimersByTime(300)
     coalescer.push([{ targetId: 'b' }])
@@ -217,7 +217,7 @@ describe('spaces 尾部合并：连推压成一次', () => {
 
   it('cancel 丢弃未 flush 的一份（面板卸载时不触发渲染）', () => {
     const flush = vi.fn()
-    const coalescer = createSpacesCoalescer<any[]>(flush)
+    const coalescer = createSpacesCoalescer<unknown[]>(flush)
     coalescer.push([{ targetId: 'a' }])
     coalescer.cancel()
     vi.advanceTimersByTime(1000)
@@ -226,7 +226,7 @@ describe('spaces 尾部合并：连推压成一次', () => {
 
   it('空列表也要 flush —— "没有页"是一次真实的状态变化', () => {
     const flush = vi.fn()
-    const coalescer = createSpacesCoalescer<any[]>(flush)
+    const coalescer = createSpacesCoalescer<unknown[]>(flush)
     coalescer.push([])
     vi.advanceTimersByTime(300)
     expect(flush).toHaveBeenCalledWith([])

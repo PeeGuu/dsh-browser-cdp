@@ -22,7 +22,7 @@
  *     and never touch a real clock or network.
  */
 
-import type { BrowserLink, BrowserLinkKind, CdpLink, CdpMode, EgoCliLink, LightpandaLink, LinkBase, MoliLink, MoliLayout, ObscuraLink } from './types.ts'
+import type { BrowserLink, BrowserLinkKind, CdpLink, CdpMode, EgoCliLink, LightpandaLink, LinkBase, MoliLink, ObscuraLink } from './types.ts'
 import { discoverWebSocketUrl, normalizeEndpoint, type CdpErrorCode } from './cdp/endpoint.ts'
 import { engineOf, type EngineId } from './cdp/capabilities.ts'
 import { launchLocalBrowser, localBrowserInfo } from './cdp/launcher.ts'
@@ -905,7 +905,6 @@ export async function refreshLocalProbe(input: {
 export async function refreshAttach(input: RefreshInput): Promise<AttachState> {
   const cache = input.cache ?? defaultAttachCache
   const now = input.now ?? (() => Date.now())
-  const previous = cache.get()
   // Clean base per pass: every routing field (linkKind / cliPath / cliShape /
   // sdkPath / endpointSource / engine) is re-derived from the link that wins
   // THIS pass. Spreading `previous` here is how a deactivated ego-cli poisoned

@@ -61,8 +61,6 @@ import {
   PROGRESS_VERDICTS,
 } from './prompt.ts'
 import {
-  type AnswerSet,
-  type Question,
   type QuestionSet,
   type SystemOneRequest,
   bucketFor,

@@ -123,7 +123,7 @@ describe("settings section layout: links first, judgement group folds", () => {
 
   it("every configuration group folds, and its collapsed state never touches host config", () => {
     // 四个配置组全部可折叠：工具封印 / 基础 / 截图与推流 / 评审（JEV / Laya）。
-    const groupsAt = source.indexOf("var FAM_FIELD_GROUPS");
+    const groupsAt = source.indexOf("const FAM_FIELD_GROUPS");
     const groupsEnd = source.indexOf("function famText");
     const groups = source.slice(groupsAt, groupsEnd);
     for (const gk of ["gTools", "gBasic", "gCapture", "gJudge"]) {

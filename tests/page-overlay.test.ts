@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest'
+import type { SpawnReq, ToolHandle } from "./_mount-harness.ts";
+import type { EgoContext } from "../src/types.ts";
 import { apply, pageOverlayExpr } from '../src/index.ts'
 import { SENTINEL } from '../src/util.ts'
 
@@ -12,12 +14,12 @@ import { SENTINEL } from '../src/util.ts'
 const mountCapturing = (config: Record<string, unknown> = {}) => {
   config = { toolInjection: 'always', ...config }
   let lastScript = ''
-  const handles = new Map<string, any>()
+  const handles = new Map<string, ToolHandle>()
   const reader = (text: string) => ({ readFrom: () => ({ text, nextOffset: text.length, lossy: false }) })
-  const ctx: any = {
-    tools: { register: (tool: any) => { handles.set(tool.name, tool); return () => {} } },
+  const ctx = {
+    tools: { register: (tool: ToolHandle) => { handles.set(tool.name, tool); return () => {} } },
     subprocess: {
-      spawn: (req: any) => {
+      spawn: (req: SpawnReq) => {
         lastScript = req?.stdio?.stdin?.data ?? ''
         const text = SENTINEL + JSON.stringify({ ok: true })
         return {
@@ -29,10 +31,10 @@ const mountCapturing = (config: Record<string, unknown> = {}) => {
     on: () => () => {},
     effect: (fn: () => unknown) => { try { fn() } catch { /* 替身不为难子模块 */ } },
     logger: { info() {}, warn() {}, error() {} },
-  }
+  } as unknown as EgoContext
   apply(ctx, config as never)
   const run = async (name: string, args: Record<string, unknown>) => {
-    await handles.get(name).execute(args, {})
+    await handles.get(name)!.execute(args, {})
     return lastScript
   }
   return { run, handles }

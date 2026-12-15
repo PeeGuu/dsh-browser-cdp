@@ -217,8 +217,8 @@ async function browserWsUrl(port: number, retries = 2): Promise<string> {
         await sleep(500)
         continue
       }
-      if (timedOut) throw new Error(`/json/version on port ${port} timed out after ${retries + 1} attempts`)
-      if (refused) throw new Error(`DevTools HTTP endpoint unreachable on port ${port} after ${retries + 1} attempts (connection refused — the browser may have exited right after publishing the port)`)
+      if (timedOut) throw new Error(`/json/version on port ${port} timed out after ${retries + 1} attempts`, { cause: err })
+      if (refused) throw new Error(`DevTools HTTP endpoint unreachable on port ${port} after ${retries + 1} attempts (connection refused — the browser may have exited right after publishing the port)`, { cause: err })
       throw err
     }
   }

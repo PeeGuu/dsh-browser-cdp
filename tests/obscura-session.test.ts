@@ -136,7 +136,7 @@ describe('ObscuraSession', () => {
   })
 
   it('lists only page targets and closes the socket on dispose', async () => {
-    const { session, sockets } = makeSession()
+    const { session, sockets: _sockets } = makeSession()
     const targets = await session.listTargets()
     expect(targets).toHaveLength(1)
     expect(targets[0]).toMatchObject({ targetId: 'page-1', url: 'about:blank' })

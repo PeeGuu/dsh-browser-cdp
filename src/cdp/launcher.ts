@@ -123,7 +123,6 @@ export function windowsEnvChromeCandidates(env: Record<string, string | undefine
   const pf = env.ProgramFiles
   const pfx86 = env['ProgramFiles(x86)']
   const local = env.LOCALAPPDATA
-  const base = local || `${env.USERPROFILE || env.HOME || ''}\\AppData\\Local`
   const b = (p: string | undefined): string | undefined => (p ? p.replace(/\\+$/, '') : p)
   return [
     b(pf) + '\\Google\\Chrome\\Application\\chrome.exe',
@@ -908,7 +907,7 @@ export async function launchLocalBrowser(
     })
   }
 
-  let pid = 0
+  let pid: number
   try {
     pid = ioImpl.spawn(spawnBin, args as string[], spawnEnv).pid
   } catch (error) {
@@ -1017,7 +1016,7 @@ export async function launchObscuraServe(
   const args = buildObscuraServeArgs({ port, stealth: options.stealth, storageDir, readyFile, extra: options.extraArgs, fontDir: options.fontDir })
   ioImpl.removeFile(readyFile)
 
-  let pid = 0
+  let pid: number
   try {
     pid = ioImpl.spawn(bin, args).pid
   } catch (error) {
@@ -1118,7 +1117,7 @@ export async function launchMoliServe(
   const port = await ioImpl.makePort()
   const args = buildMoliServeArgs({ port, profileDir: storageDir, layout, extra: options.extraArgs })
 
-  let pid = 0
+  let pid: number
   try {
     pid = ioImpl.spawn(bin, args).pid
   } catch (error) {

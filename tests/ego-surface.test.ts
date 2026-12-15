@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import type { SpawnReq, ToolHandle } from "./_mount-harness.ts";
+import type { EgoContext } from "../src/types.ts";
 import { apply } from "../src/index.ts";
 import { SENTINEL } from "../src/util.ts";
 
@@ -15,17 +17,17 @@ const mountCapturing = (config: Record<string, unknown> = {}) => {
   // 罐头负载可切换：tracker 的 closed() 只在 done=true 时复位，断言该路径
   // 需要一份带 done 的负载。
   let payload: Record<string, unknown> = { ok: true, captured: true };
-  const handles = new Map<string, any>();
+  const handles = new Map<string, ToolHandle>();
   const reader = (text: string) => ({ readFrom: () => ({ text, nextOffset: text.length, lossy: false }) });
-  const ctx: any = {
+  const ctx = {
     tools: {
-      register: (tool: any) => {
+      register: (tool: ToolHandle) => {
         handles.set(tool.name, tool);
         return () => {};
       },
     },
     subprocess: {
-      spawn: (req: any) => {
+      spawn: (req: SpawnReq) => {
         lastScript = req?.stdio?.stdin?.data ?? "";
         // 回一段哨兵成功负载，让 runEgoScript 走 ok 分支；断言只看 lastScript。
         const text = SENTINEL + JSON.stringify(payload);
@@ -38,10 +40,10 @@ const mountCapturing = (config: Record<string, unknown> = {}) => {
     on: () => () => {},
     effect: (fn: () => unknown) => { try { fn(); } catch { /* 替身不为难子模块 */ } },
     logger: { info() {}, warn() {}, error() {} },
-  };
+  } as unknown as EgoContext;
   apply(ctx, config as never);
   const run = async (name: string, args: Record<string, unknown>) => {
-    const value = await handles.get(name).execute(args, {});
+    const value = await handles.get(name)!.execute(args, {});
     return { script: lastScript, value };
   };
   return { run, handles, setPayload: (p: Record<string, unknown>) => { payload = p } };
@@ -92,7 +94,7 @@ describe("schema budget (the ≤+15% gate from the plan)", () => {
   // 错误已经发生过；一次猜错的往返就比这 577 字符贵。描述已压到最短可用形态。
   // 抬到「实测 + 约 0.9% 余量」，后续再加描述仍然会撞天花板。
   const CEILING = 28_400;
-  const schemaChars = (t: any) =>
+  const schemaChars = (t: Record<string, unknown>) =>
     String(t?.description ?? "").length + JSON.stringify(t?.parameters ?? {}).length;
 
   it("all 37 tools registered together stay under the +15% schema ceiling", () => {

@@ -50,7 +50,7 @@ function harness(overrides: { enableFails?: boolean; describeFails?: boolean; hi
   const sessions = {
     ensure: async (targetId: string) => ({ targetId, sessionId: `S-${targetId}`, viewportW: null, viewportH: null }),
     get: (targetId: string) => (targetId === 'T1' ? { targetId, sessionId: `S-${targetId}` } : null),
-    call: (targetId: string, method: string, params: unknown, timeoutMs?: number) =>
+    call: (targetId: string, method: string, params: unknown, _timeoutMs?: number) =>
       dispatch(method, (params ?? {}) as Record<string, unknown>, `S-${targetId}`),
   } as unknown as TargetSessions
 
@@ -142,6 +142,9 @@ describe('M1.4 PickChannel pick handling', () => {
       rect: { x: 0, y: 0, width: 100, height: 50 },
       documentRect: { x: 10, y: 20, width: 100, height: 50 },
       describe: 'button #go name="Search" focusable',
+      // G-03 half-fill: every pick names the contract it satisfies, so a consumer can check the shape
+      // against docs/pick-contract.md instead of trusting this test.
+      schemaRef: 'bcdp-pick-result/1',
       source: { endpoint: '', targetId: 'T1', pageUrl: '', pageTitle: '' },
     })
     const state = h.channel.state()

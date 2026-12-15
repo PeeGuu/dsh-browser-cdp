@@ -51,7 +51,7 @@ export interface RefreshSyncPlan {
 }
 
 export function planRefreshSync(input: RefreshSyncInput): RefreshSyncPlan {
-  const { kind, hasTask, allowColdStart } = input
+  const { kind, hasTask, allowColdStart: _allowColdStart } = input
   if (kind === 'cdp') {
     // The worker owns this path: re-probe the endpoint and re-read spaces.
     return { list: false, frame: false, adopt: false, reason: 'worker-attach' }

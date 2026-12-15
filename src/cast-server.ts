@@ -21,7 +21,7 @@ import type { EgoContext, RegisterRouteOptions, ResolvedConfig, WebServerLike } 
 import type { SettingsBridge } from './settings.ts'
 import type { FfmpegInstallationManager, FfmpegStatus } from './ffmpeg-installation.ts'
 import type { LoginImportOptions, LoginImportReport } from './login-import.ts'
-import { EGO_LINUX_CDP_URL, EGO_CLI_KIND, TABBIT_CLI_KIND, resolveEffectiveLink } from './cdp-targets.ts'
+import { EGO_LINUX_CDP_URL, resolveEffectiveLink } from './cdp-targets.ts'
 import { runtimeOfLink } from './runtime/backend-runtime.ts'
 import { BCDP_CDP_ENGINE } from './cdp/capabilities.ts'
 import { snapshotStats } from './runtime/stats.ts'
@@ -58,8 +58,6 @@ interface ConnectionTrust {
 let attachWsUrl: string | null = null
 /** Engine of the attached endpoint, published next to it. */
 let attachEngine: 'chrome' | 'lightpanda' | 'tabbit' | 'obscura' | 'moli' | 'unknown' | null = null
-/** Logger captured in initCastServer so module-level helpers can report. */
-let castLogger: { info?: (message: string) => void; warn?: (message: string) => void } | undefined
 /**
  * The active ego-cli frame poller, published by initCastServer so the tool-side
  * doctor can report the current frame source without threading the instance
@@ -112,7 +110,7 @@ export function getAttachEngine(): 'chrome' | 'lightpanda' | 'tabbit' | 'obscura
  * never a name-matched sweep, which previously took out the DSH subprocess
  * runner along with our own tree (issues #34 defect 2 / #40).
  */
-export async function recycleWorker(reason: string): Promise<boolean> {
+export async function recycleWorker(_reason: string): Promise<boolean> {
   const state = await knownWorkerState()
   if (state.pid === null || !isProcessAlive(state.pid)) return false
   try {
@@ -124,7 +122,6 @@ export async function recycleWorker(reason: string): Promise<boolean> {
       return false
     }
   }
-  castLogger?.info?.(`recycled cast worker (pid ${state.pid}) because ${reason}`)
   return true
 }
 
@@ -716,7 +713,6 @@ function proxyWorkerVideo(port: number, req: IncomingMessage, res: ServerRespons
   const sourceUrl = new URL(req.url || EGO_VIDEO_ROUTE, 'http://dsh.internal')
   const generation = sourceUrl.searchParams.get('generation')
   const path = `/api/video/stream${generation ? `?generation=${encodeURIComponent(generation)}` : ''}`
-  let upstream: ClientRequest
   let ended = false
   const end = (): void => {
     if (ended) return
@@ -727,7 +723,7 @@ function proxyWorkerVideo(port: number, req: IncomingMessage, res: ServerRespons
       /* ignore */
     }
   }
-  upstream = request({ host: '127.0.0.1', port, path, method: 'GET', headers: { accept: 'video/mp4' } }, (upRes: IncomingMessage) => {
+  const upstream: ClientRequest = request({ host: '127.0.0.1', port, path, method: 'GET', headers: { accept: 'video/mp4' } }, (upRes: IncomingMessage) => {
     res.writeHead(upRes.statusCode || 502, {
       'content-type': upRes.headers['content-type'] || 'application/octet-stream',
       'cache-control': 'no-store',
@@ -1352,7 +1348,7 @@ export function initCastServer(
   // Worker channels: activating the tab is what makes the screencast produce a
   // frame for it, so switch there and report `deferred`. CLI channels: the host
   // runs a single capture for that tab id.
-  const disposeCapture = server.register({
+  server.register({
     kind: 'exact',
     path: EGO_CAPTURE_ROUTE,
     handler: async (reqRaw: unknown, resRaw: unknown) => {
@@ -1376,7 +1372,7 @@ export function initCastServer(
   })
 
   // POST /api/bcdp/sync — panel ⟳: pull the active object in without a tool call.
-  const disposeSync = server.register({
+  server.register({
     kind: 'exact',
     path: EGO_SYNC_ROUTE,
     handler: async (_req: unknown, resRaw: unknown) => {
@@ -1391,7 +1387,7 @@ export function initCastServer(
   })
 
   // POST /api/bcdp/hello — the panel reports which client build it is running.
-  const disposeHello = server.register({
+  server.register({
     kind: 'exact',
     path: EGO_HELLO_ROUTE,
     handler: async (reqRaw: unknown, resRaw: unknown) => {

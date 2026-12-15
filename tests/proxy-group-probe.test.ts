@@ -13,7 +13,6 @@ const TUNNEL: ProbeAttempt = { code: 0, ms: 8, error: 'CONNECT tunnel failed, re
 const TIMEOUT: ProbeAttempt = { code: 0, ms: 3000, error: 'Operation timed out' }
 
 function deps(overseas: ProbeAttempt, domestic: ProbeAttempt): ProbeDeps {
-  let call = 0
   return {
     now: () => 1_700_000_000_000,
     probe: async (_proxy, target) => (target.includes('google') ? overseas : domestic),

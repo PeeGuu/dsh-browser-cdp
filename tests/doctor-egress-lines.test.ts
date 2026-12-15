@@ -40,13 +40,22 @@ describe("describeBrowserProxy", () => {
 });
 
 // 假服务：只实现 doctor 真正会用到的三个成员。
-const fakePool = (slots: any[], revertAfterSuccesses = 3): any => ({
+type PoolSlot = {
+  key: string;
+  running?: boolean;
+  state?: string;
+  proxy?: string;
+  headless?: boolean;
+  successStreak?: number;
+  [extra: string]: unknown;
+};
+const fakePool = (slots: PoolSlot[], revertAfterSuccesses = 3) => ({
   pool: () => ({ running: slots.length > 0, slots }),
   slot: async (key: string) => slots.find((s) => s.key === key) ?? {
     key, running: false, state: 'stopped', proxy: '', headless: false, successStreak: 0,
   },
   revertAfterSuccesses,
-});
+}) as unknown as Parameters<typeof describeQuickSearchPool>[0];
 
 describe("describeQuickSearchPool", () => {
   it("always names both fixed slots, even when nothing ever ran", async () => {

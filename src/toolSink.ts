@@ -193,7 +193,7 @@ const PIPELINE_SPECIFIER = '@deepseek-ai/dsh-tools/pipeline'
  * include），若把它当成「宿主不支持」就会把 38 个工具放回每个 agent——本函数存在的
  * 理由就是不让一次脆弱的模块解析决定门控成败。
  */
-function loadPipelineRegistry(ctx: SinkCtx): ScopedRegistry | undefined {
+function loadPipelineRegistry(_ctx: SinkCtx): ScopedRegistry | undefined {
   try {
     const Ctor = resolveAgentToolRegistry()
     if (typeof Ctor === 'function') {

@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ToolHandle } from "./_mount-harness.ts";
+import type { EgoContext } from "../src/types.ts";
 import { apply } from '../src/index.ts'
 
 /**
@@ -18,10 +20,10 @@ import { apply } from '../src/index.ts'
 const mountEgoCli = (over: Record<string, unknown> = {}) => {
   const spawns: string[][] = []
   const teardown: Array<() => void> = []
-  const handles = new Map<string, any>()
-  const ctx: any = {
+  const handles = new Map<string, ToolHandle>()
+  const ctx = {
     tools: {
-      register: (tool: { name?: string }) => {
+      register: (tool: ToolHandle) => {
         if (typeof tool?.name === 'string') handles.set(tool.name, tool)
         return () => { handles.delete(tool.name as string) }
       },
@@ -48,7 +50,7 @@ const mountEgoCli = (over: Record<string, unknown> = {}) => {
       } catch { /* headless host: a sub-module may not mount */ }
     },
     logger: { info() {}, warn() {}, error() {} },
-  }
+  } as unknown as EgoContext
   apply(ctx, {
     links: [{ id: 'cli', kind: 'ego-cli', label: 'ego', enabled: true, cliPath: '' }],
     activeTargetId: 'cli',
@@ -111,10 +113,10 @@ describe('mount-time attach probe (cold-start gate)', () => {
     const mounted = mountEgoCli({ allowProbeColdStart: false })
     await vi.advanceTimersByTimeAsync(1500)
     // One pulse (the resident bcdp_help entry) opens the act tier, which is where bcdp_doctor lives.
-    await mounted.handles.get('bcdp_help').execute({}, {})
+    await mounted.handles.get('bcdp_help')!.execute({}, {})
     const doctor = mounted.handles.get('bcdp_doctor')
     expect(doctor, 'bcdp_doctor should be registered after one pulse').toBeDefined()
-    const value = await doctor.execute({}, {})
+    const value = await doctor!.execute({}, {})
     const report = String(value.report ?? '')
     expect(report).toContain('auto sources:')
     expect(report).toMatch(/probe=\d+/)

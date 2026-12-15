@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import type { SpawnReq } from "./_mount-harness.ts";
+import type { SubprocessService } from "../src/types.ts";
 import {
   readTabbitResource,
   runTabbitSnippet,
@@ -10,6 +12,7 @@ import {
 // 没有 value。旧代码把它当成值本身，于是 ok:true 而字段全空（大快照、大
 // console.log 静默变空）。下面几条锁住读回链路与误判边界。
 
+const callsOf = (sub: unknown): string[][] => (sub as { calls: string[][] }).calls;
 const reader = (text: string) => ({ readFrom: () => ({ text, nextOffset: text.length, lossy: false }) });
 
 /** 按 argv 派发的假 subprocess：nodejs 回降级回执，resource 分页回数据。 */
@@ -21,8 +24,8 @@ const fakeCli = (opts: {
   let page = 0;
   return {
     calls,
-    spawn: (req: any) => {
-      const argv: string[] = req.argv;
+    spawn: (req: SpawnReq) => {
+      const argv: string[] = req.argv ?? [];
       calls.push(argv);
       const verb = argv[1];
       if (verb === "nodejs") {
@@ -59,12 +62,12 @@ describe("runTabbitSnippet result readback", () => {
     const sub = fakeCli({
       nodejsStdout: demoted("result-a", 40033),
       pages: [{ data: JSON.stringify(value), nextOffset: 40033, eof: true }],
-    }) as any;
+    }) as unknown as SubprocessService;
     const { receipt } = await runTabbitSnippet(sub, "return 1;", { cliPath: "cli", taskName: "t", requestId: "r-1" });
     expect(receipt.ok).toBe(true);
     expect(receipt.data).toEqual(value);
     expect(receipt.dataTruncated).toBeUndefined();
-    const resourceCall = sub.calls.find((a: string[]) => a[1] === "resource");
+    const resourceCall = callsOf(sub).find((a) => a[1] === "resource");
     expect(resourceCall).toBeDefined();
     expect(resourceCall).toContain("--resource");
     expect(resourceCall).toContain(String(TABBIT_RESOURCE_PAGE_BYTES));
@@ -77,11 +80,11 @@ describe("runTabbitSnippet result readback", () => {
         { data: '{"a":', nextOffset: 5, eof: false },
         { data: "1}", nextOffset: 9, eof: true },
       ],
-    }) as any;
+    }) as unknown as SubprocessService;
     const { receipt } = await runTabbitSnippet(sub, "return 1;", { cliPath: "cli", taskName: "t", requestId: "r-1" });
     expect(receipt.data).toEqual({ a: 1 });
     expect(receipt.dataTruncated).toBeUndefined();
-    const offsets = sub.calls.filter((a: string[]) => a[1] === "resource").map((a: string[]) => a[a.indexOf("--offset") + 1]);
+    const offsets = callsOf(sub).filter((a: string[]) => a[1] === "resource").map((a: string[]) => a[a.indexOf("--offset") + 1]);
     expect(offsets).toEqual(["0", "5"]);
   });
 
@@ -90,12 +93,12 @@ describe("runTabbitSnippet result readback", () => {
       nodejsStdout: demoted("result-c", 900000),
       // 第二块不前进（nextOffset 与 offset 相同）→ 判为没读完，绝不自旋。
       pages: [{ data: "partial", nextOffset: 7, eof: false }, { data: "partial", nextOffset: 7, eof: false }],
-    }) as any;
+    }) as unknown as SubprocessService;
     const { receipt } = await runTabbitSnippet(sub, "return 1;", { cliPath: "cli", taskName: "t", requestId: "r-1" });
     expect(receipt.dataTruncated).toBe(true);
     expect(receipt.dataByteLength).toBe(900000);
     expect(receipt.data).toBe("partial");
-    const resourceCalls = sub.calls.filter((a: string[]) => a[1] === "resource");
+    const resourceCalls = callsOf(sub).filter((a: string[]) => a[1] === "resource");
     expect(resourceCalls.length).toBe(2);
   });
 
@@ -103,10 +106,10 @@ describe("runTabbitSnippet result readback", () => {
     const sub = fakeCli({
       nodejsStdout: JSON.stringify({ status: "succeeded", result: { value: { ok: true, result: "Example Domain" } } }),
       pages: [],
-    }) as any;
+    }) as unknown as SubprocessService;
     const { receipt } = await runTabbitSnippet(sub, "return 1;", { cliPath: "cli", taskName: "t", requestId: "r-1" });
     expect(receipt.data).toEqual({ ok: true, result: "Example Domain" });
-    expect(sub.calls.some((a: string[]) => a[1] === "resource")).toBe(false);
+    expect(callsOf(sub).some((a: string[]) => a[1] === "resource")).toBe(false);
   });
 });
 
@@ -114,7 +117,7 @@ describe("readTabbitResource guards", () => {
   it("gives up cleanly when the CLI errors", async () => {
     const sub = {
       spawn: () => ({ done: Promise.resolve({ exitCode: 1, signal: null }), collected: { stdout: reader(""), stderr: reader("boom") } }),
-    } as any;
+    } as unknown as SubprocessService;
     const r = await readTabbitResource(sub, "cli", "t", "result-x");
     expect(r).toEqual({ text: "", complete: false });
   });
@@ -129,7 +132,7 @@ describe("readTabbitResource guards", () => {
           collected: { stdout: reader(JSON.stringify({ data: "x".repeat(100), nextOffset: (n + 1) * 100, eof: false })), stderr: reader("") },
         };
       },
-    } as any;
+    } as unknown as SubprocessService;
     const r = await readTabbitResource(sub, "cli", "t", "result-y", 250);
     expect(r.complete).toBe(false);
     expect(r.text.length).toBeLessThanOrEqual(400);

@@ -9,7 +9,6 @@
 // `--proxy-bypass-list=<-loopback>;…` 里的尖括号喂给 .cmd 会被当重定向吞掉，
 // 打桩在 spawn 这一层是唯一既跨平台又能看到真实 argv 的位置。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { EventEmitter } from 'node:events'
 import { createServer, type Server } from 'node:http'
 import { mkdtemp, rm, writeFile, readFile, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

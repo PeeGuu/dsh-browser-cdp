@@ -28,7 +28,7 @@ describe('sidebar tab descriptor (guide card contract)', () => {
     expect(block).toMatch(/icon: function \(size: any\) \{/)
     expect(block).toContain('ICON_TAB_BROWSER(s)')
     // 图标必须是尺寸化的：BS 的 descriptorIcon 会把宿主请求的 props.size 传进来
-    expect(block).toMatch(/var s = size \|\| 16/)
+    expect(block).toMatch(/(?:var|const|let) s = size \|\| 16/)
   })
 
   it('tabDesc lives in the dictionary file and reaches wt() through the merge', () => {

@@ -18,9 +18,9 @@ interface FakeOpts {
 }
 
 function fakeConnect(opts: FakeOpts) {
-  const handlers = new Map<string, Array<(...args: any[]) => void>>()
+  const handlers = new Map<string, Array<(...args: unknown[]) => void>>()
   const client = {
-    on(event: string, cb: (...args: any[]) => void) {
+    on(event: string, cb: (...args: unknown[]) => void) {
       const list = handlers.get(event) ?? []
       list.push(cb)
       handlers.set(event, list)

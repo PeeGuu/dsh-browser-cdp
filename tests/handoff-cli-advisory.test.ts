@@ -4,6 +4,9 @@
 // is a viewer, so a lease there must not stall the agent behind someone who has no way to drive. These
 // assertions pin both halves: the call RUNS, and the result says why it was not held back.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { EgoContext } from "../src/types.ts";
+type CastCfg = Parameters<typeof initCastServer>[1];
+type CastBridge = Parameters<typeof initCastServer>[2];
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { readFileSync } from 'node:fs'
@@ -87,8 +90,8 @@ function mountRoutes() {
     subprocess: { spawn: () => { throw new Error('no subprocess under test') } },
     effect: () => {},
     logger: { info: () => {}, warn: () => {} },
-  } as any
-  initCastServer(ctx, { captureBackend: 'auto', streamProfile: 'balanced' } as any, { onChange: () => () => {}, source: () => ({}) } as any, null)
+  } as unknown as EgoContext
+  initCastServer(ctx, { captureBackend: 'auto', streamProfile: 'balanced' } as unknown as CastCfg, { onChange: () => () => {}, source: () => ({}) } as unknown as CastBridge, null)
   return handlers
 }
 

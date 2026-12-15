@@ -3,18 +3,18 @@ import { CdpCaptureBackend, TargetSessions } from "../src/worker/capture-cdp.ts"
 import type { CdpClient } from "../src/worker/cdp-client.ts";
 
 class FakeCdp {
-  handlers: Map<string, (params: any, sessionId?: string) => void>;
-  calls: { method: string; params: any; sessionId?: string }[];
+  handlers: Map<string, (params: Record<string, unknown>, sessionId?: string) => void>;
+  calls: { method: string; params: Record<string, unknown>; sessionId?: string }[];
   constructor() { this.handlers = new Map(); this.calls = []; }
-  on(method: string, handler: (params: any, sessionId?: string) => void) { this.handlers.set(method, handler); return () => this.handlers.delete(method); }
-  async call(method: string, params: any, sessionId?: string) { this.calls.push({ method, params, sessionId }); return {}; }
-  emit(method: string, params: any, sessionId?: string) { this.handlers.get(method)?.(params, sessionId); }
+  on(method: string, handler: (params: Record<string, unknown>, sessionId?: string) => void) { this.handlers.set(method, handler); return () => this.handlers.delete(method); }
+  async call(method: string, params: Record<string, unknown>, sessionId?: string) { this.calls.push({ method, params, sessionId }); return {}; }
+  emit(method: string, params: Record<string, unknown>, sessionId?: string) { this.handlers.get(method)?.(params, sessionId); }
 }
 
 describe("CDP capture backend", () => {
   it("dispatches text, control keys, and modifiers", async () => {
-    const calls: { targetId: string; method: string; params: any }[] = [];
-    const sessions = { call: async (targetId: string, method: string, params: any) => calls.push({ targetId, method, params }) } as unknown as TargetSessions;
+    const calls: { targetId: string; method: string; params: Record<string, unknown> }[] = [];
+    const sessions = { call: async (targetId: string, method: string, params: Record<string, unknown>) => calls.push({ targetId, method, params }) } as unknown as TargetSessions;
     await TargetSessions.prototype.sendInput.call(sessions, "target", { type: "insertText", text: "中文" });
     await TargetSessions.prototype.sendInput.call(sessions, "target", { type: "keyDown", key: "a", code: "KeyA", modifiers: 2, windowsVirtualKeyCode: 65 });
     await TargetSessions.prototype.sendInput.call(sessions, "target", { type: "keyUp", key: "a", code: "KeyA", modifiers: 2, windowsVirtualKeyCode: 65 });

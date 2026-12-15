@@ -6,7 +6,6 @@
 //   ② 第二次 argv 里有没有 `--headless`。
 // 文案也断言：必须带 URL + 下一步指引，因为它是用户唯一能看到的东西。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { EventEmitter } from 'node:events'
 import type { ChildProcess } from 'node:child_process'
 import { createServer, type Server } from 'node:http'
 import { mkdtemp, rm } from 'node:fs/promises'

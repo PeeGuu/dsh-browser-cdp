@@ -3,12 +3,12 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /**
- * 宿主版本区间：**开区间**（>=0.1.0-rc.2，无上界）。
+ * 宿主版本区间：**双侧窗口** `>=0.1.0-rc.2 <0.4.0-0`。
  *
- * 为什么不再写上界：上界 `<0.3.0-0` 会让 0.3.0-alpha.1 的 host-farm 直接判
- * "is incompatible with dsh"，而 0.3 的注册面（register(tool) + include）在本
- * 仓已按三路分派适配（见 tests/tool-gate-registry.test.ts）。开区间的代价明写
- * 在 CHANGELOG：0.3 的 client 半边未实测，所以 0.3 行标记为 experimental。
+ * 0.3 线放行（0.2.3-alpha.3 起注册面换成 register(tool) + include(registry)，
+ * 本仓按三路分派适配，见 tests/tool-gate-registry.test.ts；0.3 的 client 半边
+ * 未实测，故 dshReleases 标 experimental）。0.4 线未实测，上界 `<0.4.0-0`
+ * 拒绝 0.4.0 及其全部预发布。
  *
  * 这个文件自带 semver 比较（不引依赖）：它要断言的是**区间语义**本身，
  * 而不是某个库的实现。
@@ -53,28 +53,30 @@ function cmp(a: string, b: string): number {
   return 0;
 }
 
-/** 只支持本仓实际使用的那一种区间：">=x.y.z"（可选预发布）。 */
+/** 只支持本仓实际使用的那一种区间：">=x <y-0"（两端可带预发布）。 */
 function admits(range: string, version: string): boolean {
-  const m = /^>=(\S+)$/.exec(range.trim());
+  const m = /^>=(\S+)\s+<(\S+)$/.exec(range.trim());
   if (m === null) throw new Error(`unsupported range: ${range}`);
-  return cmp(version, m[1]!) >= 0;
+  return cmp(version, m[1]!) >= 0 && cmp(version, m[2]!) < 0;
 }
 
-describe("engines.dsh 是开区间", () => {
-  it("package.json 两处 engines 一致且只留下界", () => {
-    expect(RANGE.engines.dsh).toBe(">=0.1.0-rc.2");
+describe("engines.dsh 是双侧窗口 >=0.1.0-rc.2 <0.4.0-0", () => {
+  it("package.json 两处 engines 一致且与 peer 同串", () => {
+    expect(RANGE.engines.dsh).toBe(">=0.1.0-rc.2 <0.4.0-0");
     expect(RANGE.dsh.engines.dsh).toBe(RANGE.engines.dsh);
   });
 
-  it("真实语义：rc.1 拒、rc.2/0.2.x/0.3.x 全部放行", () => {
+  it("真实语义：rc.1 拒；0.1.0-rc.2 ~ 0.3.x 放行；0.4 线拒绝", () => {
     const r = RANGE.engines.dsh;
     expect(admits(r, "0.1.0-rc.1")).toBe(false);
     expect(admits(r, "0.1.0-rc.2")).toBe(true);
     expect(admits(r, "0.2.3-alpha.3")).toBe(true);
     expect(admits(r, "0.3.0-alpha.1")).toBe(true);
+    expect(admits(r, "0.3.0-rc.1")).toBe(true);
     expect(admits(r, "0.3.0")).toBe(true);
-    // 开区间的代价：0.4 也会被放行，直到实测后再收（见 CHANGELOG）。
-    expect(admits(r, "0.4.0-alpha.1")).toBe(true);
+    expect(admits(r, "0.4.0-0")).toBe(false);
+    expect(admits(r, "0.4.0-alpha.1")).toBe(false);
+    expect(admits(r, "0.4.0")).toBe(false);
   });
 
   it("dshReleases 显式登记 0.3 的两条（experimental）", () => {

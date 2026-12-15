@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import type { EgoContext } from "../src/types.ts";
 
 /**
  * HTTP 面与门控解耦（R4）。
@@ -23,7 +24,7 @@ vi.mock("../src/cast-server.ts", async (importOriginal) => {
 const { apply } = await import("../src/index.ts");
 const cast = await import("../src/cast-server.ts");
 const gateway = await import("../src/gateway.ts");
-const { makeHarness, agentOf } = await import("./_mount-harness.ts");
+const { makeHarness } = await import("./_mount-harness.ts");
 
 const fakeWctx = () => ({ server: {}, router: {}, get: () => undefined }) as never;
 
@@ -31,11 +32,11 @@ const fakeWctx = () => ({ server: {}, router: {}, get: () => undefined }) as nev
 const mountWithWeb = (config: Record<string, unknown>, opts: { failRegister?: boolean; failInject?: boolean } = {}) => {
   const h = makeHarness();
   const inner = h.ctx.tools.register;
-  h.ctx.tools.register = (tool: any, options?: unknown) => {
+  h.ctx.tools.register = ((tool: never, options?: never) => {
     if (opts.failRegister) throw new Error("injected tool registration failure");
     return inner(tool, options);
-  };
-  h.ctx.inject = (deps: string[], cb: (wctx: unknown) => void) => {
+  }) as typeof h.ctx.tools.register;
+  h.ctx.inject = (deps: readonly string[], cb: (sctx: EgoContext) => void) => {
     if (opts.failInject) throw new Error("injected webServer inject failure");
     expect(deps).toEqual(["webServer"]);
     cb(fakeWctx());

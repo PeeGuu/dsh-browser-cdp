@@ -24,7 +24,7 @@ describe("watch panel input and capture status", () => {
     // writes belong to the declarative settings form via configForms). Runtime
     // capability routes on the same prefix stay legal: cdp-probe was restored
     // by 67dabb8 precisely for the per-target probe button.
-    expect(source).not.toMatch(/\/bcdp\/api\/(get|set)/);
+    expect(source).not.toMatch(/\/bcdp\/api\/(?:get|set)\b/);
     expect(source).toMatch(/WATCH_STATUS_ROUTE/);
     expect(source).toMatch(/applyCaptureStatus/);
   });
