@@ -2,6 +2,8 @@
 
 **预发布：跨层护栏、桌面支持通道、只读 MCP 入口、pick 契约 schemaRef 与可选手操轨迹，加 BDD 影子镜像与 TDD 补测。正式版为同构建双发。**
 
+**宿主上界收紧为 `<0.4.0-0`**：`engines.dsh`（两处）与 8 个 `@deepseek-ai/dsh-*` peer 由开区间 `>=0.1.0-rc.2` 改为 `>=0.1.0-rc.2 <0.4.0-0`；0.4 线未实测，不再放行（`tests/host-range.test.ts` 断言 0.4.0 及其预发布均被拒）。
+
 **跨层护栏**：桌面半在 1.2 秒内动过同一块屏时，本仓的写动作被拒（错误码 `CROSS_LAYER_CONFLICT`，
 `retry=reobserve`、`actionSent:false`），反之亦然。两侧各读对方的审计日志尾行；时间戳缺失/不可读/来自未来
 都不算冲突（`src/support/cross-layer.ts`，`tests/cross-layer.test.ts` 17 臂）。
