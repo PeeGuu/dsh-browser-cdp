@@ -1,3 +1,9 @@
+## 1.32.0 (2026-12-15)
+
+> 预发布 `1.32.0-rc.1` 同内容转正式（release CI 绿，npm rc 已验），此为其正式版；正文见下方 rc.1 节。
+
+**BDD/TDD 随包交付**：`bdd/` 下 123 个影子 `.feature` 镜像随包发布（`files` 含 `bdd`），`npm run bdd:check` 幂等、`npm run test:shadow` 0 gap、`tests/bdd-anchors.test.ts` 四断言锁 manifest 与镜像哈希。**宿主上界**：`engines.dsh` 与全部 `@deepseek-ai/dsh-*` peer 为 `>=0.1.0-rc.2 <0.4.0-0`（0.4 线未实测）。
+
 ## 1.32.0-rc.1 (2026-12-15)
 
 **预发布：跨层护栏、桌面支持通道、只读 MCP 入口、pick 契约 schemaRef 与可选手操轨迹，加 BDD 影子镜像与 TDD 补测。正式版为同构建双发。**
