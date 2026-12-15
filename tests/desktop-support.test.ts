@@ -146,7 +146,7 @@ describe('finding the sidecar', () => {
     expect(r?.args).toEqual([])
   })
 
-  it('wraps a .cmd shim so Windows can run it', () => {
+  it.skipIf(process.platform !== 'win32')('wraps a .cmd shim so Windows can run it', () => {
     const r = resolveBinary({ ComSpec: 'C:\\WINDOWS\\system32\\cmd.exe' }, 'C:\\npm\\wpm-mcp.cmd')
     expect(r?.command).toBe('C:\\WINDOWS\\system32\\cmd.exe')
     expect(r?.args.slice(0, 3)).toEqual(['/d', '/s', '/c'])
