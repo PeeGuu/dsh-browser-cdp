@@ -1,4 +1,6 @@
-## 未发布（Unreleased）
+## 1.32.0-rc.1 (2026-12-15)
+
+**预发布：跨层护栏、桌面支持通道、只读 MCP 入口、pick 契约 schemaRef 与可选手操轨迹，加 BDD 影子镜像与 TDD 补测。正式版为同构建双发。**
 
 **跨层护栏**：桌面半在 1.2 秒内动过同一块屏时，本仓的写动作被拒（错误码 `CROSS_LAYER_CONFLICT`，
 `retry=reobserve`、`actionSent:false`），反之亦然。两侧各读对方的审计日志尾行；时间戳缺失/不可读/来自未来
