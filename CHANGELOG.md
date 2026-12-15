@@ -1,3 +1,7 @@
+## 1.32.2 (2026-12-15)
+
+> 修正 BDD 镜像漂移：`1.32.1` 的 tag 在门禁的 `tests/bdd-anchors.test.ts` 失败——版本 bump 改了 `src/client/build.ts` 的 `CLIENT_BUILD` 后未重新生成 `bdd/src/client/build.feature` 镜像（`hash drift`，发布未发生）。本版在 bump 后重跑 `bdd:gen` 并把镜像一并提交。
+
 ## 1.32.1 (2026-12-15)
 
 > 修正正式版打包：`1.32.0` 的 tag 在「产物一致性」闸失败——版本 bump 后 `lib/` 与 `star-row-copy.ts` 的版本字面量未同批提交（发布未发生）。本版把 `star-version.mjs` 同步后的 `lib/`、`CLIENT_BUILD`、`STAR_VERSION` 与包清单一并提交，内容与 `1.32.0-rc.1` 一致。
