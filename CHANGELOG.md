@@ -1,3 +1,11 @@
+## 1.32.3 (2026-12-16)
+
+**修复 registry 模式下 `bcdp_help` 之后工具面不增长（issue #45）**：在 `AgentToolRegistry` 路径（宿主 0.2.3-alpha.3+，含 0.3.0-rc.x）上，`pulseActivity()` 原先用 `ctx.agents.get(sessionId)` 找要同步的 Agent；本插件没有 inject `agents`，cordis 读属性直接抛错，`safeAgents()` 吞掉后返回 `undefined`，`sync()` 永不执行——深度在涨、名单停在入口的 1 个工具。修复把工具调用自带的 `exec.agent` 传给 pulse（`bcdp_help` / `bcdp_status` / `bcdp_doctor` 三处），`ctx.agents` 查询只作无 agent 调用的兜底（`pulseAgent()`，`src/toolSink.ts`）。
+
+**验证**：`tests/tool-gate-registry.test.ts` 新增 3 例；host-farm 实测：0.3.0-rc.2 上已发布的 1.32.2 在 `bcdp_help` 之后仍只有 1 个 bcdp 工具，本版变为 25 个（0.2.2-rc.5 同为 1 → 25）。
+
+**English:** Fix the registry-mode tool face never growing after `bcdp_help` (issue #45): `pulseActivity()` read `ctx.agents` without injecting it, the throw was swallowed, and the sync never ran. The calling `exec.agent` now drives the pulse; the service lookup is only the fallback.
+
 ## 1.32.2 (2026-12-15)
 
 > 修正 BDD 镜像漂移：`1.32.1` 的 tag 在门禁的 `tests/bdd-anchors.test.ts` 失败——版本 bump 改了 `src/client/build.ts` 的 `CLIENT_BUILD` 后未重新生成 `bdd/src/client/build.feature` 镜像（`hash drift`，发布未发生）。本版在 bump 后重跑 `bdd:gen` 并把镜像一并提交。
