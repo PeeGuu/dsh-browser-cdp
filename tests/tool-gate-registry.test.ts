@@ -9,7 +9,7 @@ import {
   pulseSession,
   type GatePolicy,
 } from "../src/toolGate.ts";
-import { createLocalRegistry, createToolSink, safeAgents, type ScopedRegistry, type SinkCtx } from "../src/toolSink.ts";
+import { createLocalRegistry, createToolSink, pulseAgent, safeAgents, type ScopedRegistry, type SinkCtx } from "../src/toolSink.ts";
 
 /**
  * 注册面三路分派（src/toolSink.ts）。
@@ -279,5 +279,52 @@ describe("safeAgents — 未 inject 的服务读一下就抛", () => {
     expect(safeAgents({ agents: svc })).toBe(svc);
     expect(safeAgents({})).toBeUndefined();
     expect(safeAgents(undefined)).toBeUndefined();
+  });
+});
+
+describe("pulseAgent — 0.3 上 agents 服务不可读时仍能收窄调用方", () => {
+  it("自带 agent 优先：服务缺失/读就抛也能定位", () => {
+    const agent = { id: "agent-A" };
+    const throwing = {
+      get agents(): never {
+        throw new Error('cannot get property "agents" without inject');
+      },
+    };
+    // safeAgents 吞掉读取异常 → undefined，pulseAgent 只能靠调用方自带的 agent。
+    expect(safeAgents(throwing)).toBeUndefined();
+    expect(pulseAgent(agent, "sid-1", safeAgents(throwing))).toBe(agent);
+    // 服务就算在，也以调用方自带的 agent 为准（同一个对象才写进 WeakMap）。
+    expect(pulseAgent(agent, "sid-1", { get: () => ({ id: "other" }) })).toBe(agent);
+  });
+
+  it("没有自带 agent 时回退服务查询；没有 sessionId 就不猜", () => {
+    const agent = { id: "agent-B" };
+    expect(pulseAgent(undefined, "sid-2", { get: (id: string) => (id === "sid-2" ? agent : undefined) })).toBe(agent);
+    expect(pulseAgent(undefined, "", { get: () => agent })).toBeUndefined();
+    expect(pulseAgent(undefined, undefined, { get: () => agent })).toBeUndefined();
+    expect(pulseAgent(undefined, "sid-2", undefined)).toBeUndefined();
+  });
+
+  it("同步用的就是 pulse 拿到的那个 agent 对象", () => {
+    const agent = { id: "agent-C" };
+    const h = fakeCtx({});
+    const { registry, sets } = fakeRegistry();
+    h.setInclude(() => () => undefined);
+    const policy = P({ injection: "lazy" });
+    const sink = createToolSink(h.ctx, false, (d) => namesAtDepth(NAMES, d, policy), () => registry);
+    sink.bind();
+    h.emit("agent/created", { agent });
+    expect(sets.at(-1)!.agent).toBe(agent);
+    expect(sets.at(-1)!.names).toEqual(namesAtDepth(NAMES, 0, policy));
+    // pulse 自带 agent（agents 服务读一下就抛）→ 直接用同一对象写下一批次
+    const throwing = {
+      get agents(): never {
+        throw new Error('cannot get property "agents" without inject');
+      },
+    };
+    const target = pulseAgent(agent, "sid-3", safeAgents(throwing));
+    sink.sync(target, namesAtDepth(NAMES, 1, policy));
+    expect(sets.at(-1)!.agent).toBe(agent);
+    expect(sets.at(-1)!.names).toEqual(namesAtDepth(NAMES, 1, policy));
   });
 });

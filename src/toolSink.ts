@@ -150,6 +150,30 @@ export function safeAgents(ctx: unknown): { get?(id: string): unknown } | undefi
   }
 }
 
+/**
+ * Pick the Agent a pulse should rewrite the visible set for.
+ *
+ * The calling tool already carries its own Agent (`ToolRunContext.agent`), and
+ * that is the only reliable source: `ctx.agents` cannot be read unless the
+ * plugin injects the service, and cordis throws on the read when it does not —
+ * `safeAgents` swallows that, so a lookup-only pulse silently never synced and
+ * every registry-mode host (0.2.3-alpha.3+, including 0.3.0-rc.1) stayed on the
+ * creation-time face. Fall back to the service for calls that carry no Agent.
+ * @param callingAgent - `exec.agent` of the tool call that pulsed, if any.
+ * @param sessionId - session id of that call, used for the fallback lookup.
+ * @param service - `ctx.agents` if it was readable, else undefined.
+ * @returns the Agent to narrow, or undefined when neither source has it.
+ */
+export function pulseAgent(
+  callingAgent: unknown,
+  sessionId: string | undefined,
+  service: { get?(id: string): unknown } | undefined,
+): unknown {
+  if (callingAgent !== undefined) return callingAgent
+  if (typeof sessionId !== 'string' || sessionId === '') return undefined
+  return service?.get?.(sessionId)
+}
+
 /** Member call, never a detached reference: the host closes over `this`. */
 function callRegister(tools: SinkTools, tool: unknown, options: unknown): () => void {
   return (tools.register as (t: unknown, o?: unknown) => () => void).call(tools, tool, options)
